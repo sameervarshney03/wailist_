@@ -13,7 +13,7 @@ import { useReducedMotion } from '@/hooks/useReducedMotion';
  *  - reveals:   elements inside <main> sections that have .v7-reveal
  *  - camera:    the same reveal targets get a scroll-based tilt / shrink / blur
  */
-const HEADING_SELECTOR = 'main section h2';
+const HEADING_SELECTOR = 'main section:not(#capabilities):not(#audience):not(#our-approach):not(#explore) h2';
 // Cards (<article>) are not targeted: their sections already animate them, and a second
 // layer of opacity / tilt / blur on the same element could make them vanish on scroll.
 const REVEAL_SELECTOR = 'main section .v7-reveal';
@@ -143,7 +143,7 @@ export function V7Motion() {
      over the existing searchengine:scrollto event for '#explore' in the capture phase. */
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const NAV_OFFSET = 86;
+    const NAV_OFFSET = 96;
     let frame = 0;
     let cancelled = true;
 

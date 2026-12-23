@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 // Pinned sections and the hero have their own animations, so they are left alone.
-const SECTIONS = 'main section:not(#home):not(#explore):not(#how-it-works):not(#where-it-fits)';
+const SECTIONS = 'main section:not(#home):not(#explore):not(#how-it-works):not(#our-approach):not(#capabilities):not(#audience):not(#where-it-fits):not(#waitlist)';
 
 // `translate` and `scale` do not overwrite the `transform` that GSAP / framer-motion use.
 const EFFECTS: { select: string; from: Keyframe }[] = [

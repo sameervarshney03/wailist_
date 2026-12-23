@@ -53,7 +53,7 @@ const THEME_INIT_SCRIPT = `
 (function() {
   try {
     var saved = localStorage.getItem('se-theme-mode');
-    var pref = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'dark';
+    var pref = (saved === 'light' || saved === 'dark' || saved === 'system') ? saved : 'system';
     var resolved = pref === 'system'
       ? (window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark')
       : pref;

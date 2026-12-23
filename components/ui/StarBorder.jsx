@@ -133,6 +133,7 @@ const StarBorder = ({
   style = undefined,
   color = undefined,
   trailColor = undefined,
+  outerGlowColor = undefined,
   duration = 4,
   thickness = 1,
   radius = 12,
@@ -158,6 +159,7 @@ const StarBorder = ({
     light: theme === 'light',
     color: light,
     trailColor: trailColor ?? light,
+    outerGlowColor: outerGlowColor ?? null,
     duration: Math.max(0.3, duration),
     thickness: Math.max(0.5, thickness),
     radius: Math.max(0, radius),
@@ -205,7 +207,7 @@ const StarBorder = ({
     };
     const pulses = [];
     const dust = [];
-    const colors = { key: '', head: WHITE, tail: WHITE };
+    const colors = { key: '', head: WHITE, tail: WHITE, outer: null };
     let raf = 0;
     let last = performance.now();
     let alive = true;
@@ -259,9 +261,15 @@ const StarBorder = ({
         const fade = u * u * intensity;
         let tone = mix(colors.tail, colors.head, u);
         if (!s.light) tone = mix(tone, WHITE, u ** 6 * 0.65);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        // Outer blue bloom stroke when outerGlowColor is specified (ensures contrast on blue buttons in light mode)
+        if (colors.outer) {
+          stroke(px, py, point.x, point.y, 4 + 10 * s.glow, rgba(colors.outer, fade * 0.34 * s.glow));
+        }
         ctx.lineCap = tip && i === 1 ? 'round' : 'butt';
-        stroke(px, py, point.x, point.y, 2 + 6 * s.glow, rgba(tone, fade * (s.light ? 0.1 : 0.2) * s.glow));
-        stroke(px, py, point.x, point.y, s.thickness, rgba(tone, fade));
+        stroke(px, py, point.x, point.y, 2 + 6 * s.glow, rgba(tone, fade * (s.light ? 0.16 : 0.28) * s.glow));
+        stroke(px, py, point.x, point.y, s.thickness, rgba(tone, Math.min(1, fade * 1.15)));
         px = point.x;
         py = point.y;
       }
@@ -270,15 +278,37 @@ const StarBorder = ({
     const drawHead = (s, x, y, intensity, twinkle) => {
       if (intensity <= 0) return;
       const tone = colors.head;
-      const reach = (12 + 40 * s.glow) * (s.light ? 0.6 : 1);
+      const reach = (14 + 42 * s.glow) * (s.light ? 0.78 : 1);
+      // Optional colored outer halo (e.g. #2563EB on light-mode blue buttons) drawn under the white star core
+      if (colors.outer) {
+        const outerReach = reach * 1.18;
+        const outerBloom = ctx.createRadialGradient(x, y, 0, x, y, outerReach);
+        const outerStrength = 0.56 * s.glow * intensity;
+        outerBloom.addColorStop(0, rgba(colors.outer, outerStrength));
+        outerBloom.addColorStop(0.28, rgba(colors.outer, outerStrength * 0.48));
+        outerBloom.addColorStop(0.65, rgba(colors.outer, outerStrength * 0.14));
+        outerBloom.addColorStop(1, rgba(colors.outer, 0));
+        ctx.fillStyle = outerBloom;
+        ctx.fillRect(x - outerReach, y - outerReach, outerReach * 2, outerReach * 2);
+      }
       const bloom = ctx.createRadialGradient(x, y, 0, x, y, reach);
-      const strength = (s.light ? 0.08 : 0.4) * s.glow * intensity;
+      const strength = (s.light ? 0.22 : 0.52) * s.glow * intensity;
       bloom.addColorStop(0, rgba(tone, strength));
-      bloom.addColorStop(0.2, rgba(tone, strength * 0.4));
-      bloom.addColorStop(0.5, rgba(tone, strength * 0.1));
+      bloom.addColorStop(0.22, rgba(tone, strength * 0.46));
+      bloom.addColorStop(0.55, rgba(tone, strength * 0.12));
       bloom.addColorStop(1, rgba(tone, 0));
       ctx.fillStyle = bloom;
       ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
+      // Always render a crisp bright core point so the travelling star reads clearly without hovering
+      const coreSize = 1.6 + s.thickness * 0.9;
+      const coreDot = ctx.createRadialGradient(x, y, 0, x, y, coreSize * 2.2);
+      coreDot.addColorStop(0, rgba(WHITE, Math.min(1, intensity)));
+      coreDot.addColorStop(0.42, rgba(tone, Math.min(1, intensity * 0.88)));
+      coreDot.addColorStop(1, rgba(tone, 0));
+      ctx.fillStyle = coreDot;
+      ctx.beginPath();
+      ctx.arc(x, y, coreSize * 2.2, 0, TAU);
+      ctx.fill();
       if (!s.sparkle) return;
 
       const size = (1 + s.thickness * 0.6) * (s.light ? 0.85 : 1);
@@ -329,7 +359,7 @@ const StarBorder = ({
       if (state.width < 2 || state.height < 2) return;
       const offset = (BLEED + s.thickness / 2) * state.dpr;
       ctx.setTransform(state.dpr, 0, 0, state.dpr, offset, offset);
-      ctx.globalCompositeOperation = s.light ? 'source-over' : 'lighter';
+      ctx.globalCompositeOperation = colors.outer ? 'source-over' : s.light ? 'source-over' : 'lighter';
       ctx.lineCap = 'butt';
 
       const total = shape.total;
@@ -409,11 +439,12 @@ const StarBorder = ({
       last = now;
       state.time += dt;
 
-      const key = `${s.color}|${s.trailColor}`;
+      const key = `${s.color}|${s.trailColor}|${s.outerGlowColor ?? ''}`;
       if (key !== colors.key) {
         colors.key = key;
         colors.head = toRgb(s.color);
         colors.tail = toRgb(s.trailColor);
+        colors.outer = s.outerGlowColor ? toRgb(s.outerGlowColor) : null;
       }
 
       const shape = shapeFor(s);

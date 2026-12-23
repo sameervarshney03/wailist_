@@ -358,9 +358,9 @@ void main() {
   float alpha = uOpacity * fade * appear * (0.22 + 0.78 * level);
   if (uLuminous > 0.5) {
     vec2 centerOffset = (uv - vec2(0.5, 0.47)) * vec2(1.08, 1.32);
-    float centerQuiet = smoothstep(0.16, 0.68, length(centerOffset));
+    float centerQuiet = smoothstep(0.14, 0.64, length(centerOffset));
     float rippleLight = uRipple > 0.0 ? clamp(abs(texture(tRipple, css / uSize).r) * 2.8, 0.0, 1.0) : 0.0;
-    alpha = uOpacity * fade * appear * mix(0.44, 1.0, centerQuiet) * clamp(0.16 + 0.84 * pow(tone, 1.45) + rippleLight * 0.42, 0.0, 1.0);
+    alpha = uOpacity * fade * appear * mix(0.58, 1.0, centerQuiet) * clamp(0.28 + 0.72 * pow(tone, 1.28) + rippleLight * 0.42, 0.0, 1.0);
   }
   float lift = clamp(h * uDepth * 0.42, -0.48, 0.48);
   fragColor = vec4(level, alpha, emphasis, lift + 0.5);
@@ -487,12 +487,12 @@ void main() {
         vec2 local = rel - center;
         float alpha = coverage(local, f.r) * f.g;
         if (uLuminous > 0.5) {
-          float glow = exp(-length(local) / max(uPitch.y * 0.95, 1.0)) * f.b * 0.28 * f.g;
+          float glow = exp(-length(local) / max(uPitch.y * 0.95, 1.0)) * f.b * 0.24 * f.g;
           float totalA = clamp(alpha + glow, 0.0, 1.0);
           if (totalA > ink.a) {
-            vec3 valley = uColor * vec3(0.45, 0.66, 0.92);
-            vec3 body = mix(valley, uColor, smoothstep(0.14, 0.68, f.r));
-            vec3 markCol = mix(body, uAccent, clamp(f.b * 0.95, 0.0, 1.0));
+            vec3 valley = uColor * vec3(0.32, 0.50, 0.78);
+            vec3 body = mix(valley, uColor, smoothstep(0.10, 0.60, f.r));
+            vec3 markCol = mix(body, uAccent, clamp(f.b * 0.72, 0.0, 1.0));
             ink = vec4(markCol * totalA, totalA);
           }
         } else if (alpha > ink.a) {
@@ -1141,7 +1141,16 @@ const PatternWaves = ({
     };
 
     const onVisibility = () => {
-      if (!document.hidden) start();
+      if (!document.hidden) {
+        dirty = true;
+        start();
+      }
+    };
+
+    const onPageShow = () => {
+      resizePending = true;
+      dirty = true;
+      start();
     };
 
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -1149,6 +1158,7 @@ const PatternWaves = ({
     window.addEventListener('pointerout', onPointerOut, { passive: true });
     window.addEventListener('pointerup', onPointerUp, { passive: true });
     window.addEventListener('blur', onPointerLeave);
+    window.addEventListener('pageshow', onPageShow);
     document.addEventListener('visibilitychange', onVisibility);
 
     const resizeObserver = new ResizeObserver(resize);
@@ -1158,11 +1168,12 @@ const PatternWaves = ({
         if (!entry) return;
         visible = entry.isIntersecting;
         if (visible) {
+          resizePending = true;
           dirty = true;
           start();
         }
       },
-      { rootMargin: '320px 0px', threshold: 0 }
+      { rootMargin: '480px 0px', threshold: 0 }
     );
     intersectionObserver.observe(container);
 
@@ -1187,6 +1198,7 @@ const PatternWaves = ({
       window.removeEventListener('pointerout', onPointerOut);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('blur', onPointerLeave);
+      window.removeEventListener('pageshow', onPageShow);
       document.removeEventListener('visibilitychange', onVisibility);
       wakeRef.current = null;
       gpu?.destroy(true);

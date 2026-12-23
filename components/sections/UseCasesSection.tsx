@@ -233,6 +233,13 @@ export function UseCasesSection() {
     let mounted = true;
 
     const setup = async () => {
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      if (!mounted) return;
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      if (!mounted) return;
+
       const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
         import('gsap'),
         import('gsap/ScrollTrigger'),
@@ -244,7 +251,6 @@ export function UseCasesSection() {
       const fitsViewport = () => {
         const dist = getDistance();
         const availH = window.innerHeight;
-        // Require the entire composition (including 80px navbar offset padding) to fit inside viewport before pinning
         return dist > 24 && composition.scrollHeight <= availH;
       };
 
@@ -260,13 +266,16 @@ export function UseCasesSection() {
           x: () => -getDistance(),
           ease: 'none',
           scrollTrigger: {
+            id: 'where-it-fits-carousel',
             trigger: section,
             start: 'top top',
             end: () => `+=${getDistance()}`,
             pin: true,
-            scrub: 0.7,
+            pinSpacing: true,
+            scrub: 0.55,
             invalidateOnRefresh: true,
-            anticipatePin: 1,
+            anticipatePin: 0,
+            refreshPriority: 10,
             onRefresh: (self) => {
               scrollBoundsRef.current = { start: self.start, end: self.end };
             },
@@ -283,11 +292,8 @@ export function UseCasesSection() {
           scrollBoundsRef.current = { start: st.start, end: st.end };
         }
 
-        if (document.fonts?.ready) {
-          document.fonts.ready.then(() => {
-            if (mounted) ScrollTrigger.refresh();
-          });
-        }
+        ScrollTrigger.sort();
+        ScrollTrigger.refresh();
       }, section);
     };
 
@@ -329,8 +335,8 @@ export function UseCasesSection() {
       ref={sectionRef}
       aria-label="Where it fits"
       className={cn(
-        'relative overflow-x-clip border-t border-[var(--border)] bg-[var(--background)]',
-        isPinnedActive && 'lg:min-h-[100svh]'
+        'relative scroll-mt-24 overflow-x-clip border-t border-[var(--border)] bg-[var(--background)]',
+        isPinnedActive && 'flex flex-col justify-center lg:min-h-[100svh]'
       )}
     >
       <div

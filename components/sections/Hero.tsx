@@ -1,12 +1,12 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowDown, ArrowRight } from 'lucide-react';
 import { HERO_CONTENT } from '@/data/capabilities';
 import { HeroPatternWaves } from '@/components/backgrounds/HeroPatternWaves';
-import { MagneticButton } from '@/components/ui/MagneticButton';
+import { SpecularButton } from '@/components/ui/SpecularButton';
+import { useTheme } from '@/components/providers/ThemeProvider';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 interface HeroProps {
@@ -15,6 +15,8 @@ interface HeroProps {
 
 export function Hero({ onSeeHowItWorks }: HeroProps) {
   const reducedMotion = useReducedMotion();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
 
   const handleWaitlistScroll = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const el = document.getElementById('waitlist');
@@ -126,24 +128,55 @@ export function Hero({ onSeeHowItWorks }: HeroProps) {
           transition={{ duration: 0.6, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className="mt-[clamp(22px,3.6vh,40px)] flex flex-wrap items-center justify-center gap-3.5 sm:gap-4"
         >
-          <Link
+          <SpecularButton
             href="#waitlist"
-            onClick={handleWaitlistScroll}
-            className="btn-primary-gloss btn-primary-gloss--auto group relative inline-flex items-center gap-2.5 overflow-hidden rounded-full bg-[var(--accent)] px-7 py-3.5 font-body text-[clamp(1rem,1.2vw,1.0625rem)] font-medium text-white shadow-[0_14px_34px_-10px_rgba(59,130,246,0.55)] transition-all hover:translate-y-[-1px] hover:brightness-110 active:scale-[0.98] sm:px-8 sm:py-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+            onClick={(e) => handleWaitlistScroll(e as React.MouseEvent<HTMLAnchorElement>)}
+            size="lg"
+            radius={18}
+            tint="#ffffff"
+            tintOpacity={0.04}
+            textColor="#f5f5f5"
+            lineColor="#ffffff"
+            baseColor={isLight ? '#93c5fd' : '#525252'}
+            intensity={1}
+            idleIntensity={0.35}
+            shineSize={10}
+            shineFade={34}
+            thickness={1.2}
+            glow={isLight ? 0.7 : 1}
+            followMouse
+            proximity={250}
+            className="btn-primary-gloss btn-primary-gloss--auto group bg-[var(--accent)] px-7 py-3.5 font-body text-[clamp(1rem,1.2vw,1.0625rem)] font-medium text-white shadow-[0_14px_34px_-10px_rgba(59,130,246,0.55)] hover:translate-y-[-1px] hover:brightness-110 active:scale-[0.98] sm:px-8 sm:py-4"
+            contentClassName="gap-2.5"
           >
             <span>{HERO_CONTENT.primaryCta}</span>
             <ArrowRight
               className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1"
               aria-hidden="true"
             />
-          </Link>
+          </SpecularButton>
 
-          <MagneticButton
+          <SpecularButton
             onClick={handleExploreClick}
-            className="btn-secondary-glass glass-frosted cursor-pointer rounded-full px-6 py-3.5 font-body text-[clamp(1rem,1.2vw,1.0625rem)] font-medium text-[var(--foreground)] hover:border-[var(--accent)] sm:px-7 sm:py-4"
+            size="lg"
+            radius={18}
+            tint={isLight ? '#3b82f6' : '#ffffff'}
+            tintOpacity={0.04}
+            textColor={isLight ? '#0d1322' : '#f5f5f5'}
+            lineColor={isLight ? '#2563eb' : '#ffffff'}
+            baseColor={isLight ? '#93b0ea' : '#525252'}
+            intensity={1}
+            idleIntensity={0.35}
+            shineSize={10}
+            shineFade={34}
+            thickness={1.2}
+            glow={isLight ? 0.45 : 1}
+            followMouse
+            proximity={250}
+            className="btn-secondary-glass glass-frosted px-6 py-3.5 font-body text-[clamp(1rem,1.2vw,1.0625rem)] font-medium text-[var(--foreground)] hover:translate-y-[-1px] sm:px-7 sm:py-4"
           >
             <span>{HERO_CONTENT.secondaryCta}</span>
-          </MagneticButton>
+          </SpecularButton>
         </motion.div>
 
         <motion.p

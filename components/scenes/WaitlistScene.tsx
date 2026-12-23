@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Loader2 } from 'lucide-react';
@@ -9,6 +10,8 @@ import {
   DEPLOYMENT_INTEREST_OPTIONS,
   WAITLIST_SECTION_CONTENT,
 } from '@/data/capabilities';
+import { BorderGlow } from '@/components/ui/BorderGlow';
+import { SpecularButton } from '@/components/ui/SpecularButton';
 import StarBorder from '@/components/ui/StarBorder';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
@@ -24,12 +27,19 @@ import { cn } from '@/lib/utils';
 
 type FormValues = z.infer<typeof waitlistRegistrationSchema>;
 
+const FIELD_EASE = [0.22, 1, 0.36, 1] as const;
+
 export function WaitlistScene() {
   const { resolvedTheme } = useTheme();
   const isLight = resolvedTheme === 'light';
   const reducedMotion = useReducedMotion();
   const sectionRef = useRef<HTMLElement>(null);
-  const glassCardRef = useRef<HTMLDivElement>(null);
+  const contentWrapRef = useRef<HTMLDivElement>(null);
+  const stepContentRef = useRef<HTMLDivElement>(null);
+
+  const glowColors: [string, string, string] = isLight
+    ? ['#2563eb', '#60a5fa', '#818cf8']
+    : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   useEffect(() => {
     const el = sectionRef.current;
@@ -52,6 +62,7 @@ export function WaitlistScene() {
   }, [reducedMotion]);
 
   const [step, setStep] = useState<1 | 2>(1);
+  const [stepHeight, setStepHeight] = useState<number | 'auto'>('auto');
   const [step1Error, setStep1Error] = useState<string | null>(null);
   const [deploymentInterest, setDeploymentInterest] =
     useState<(typeof DEPLOYMENT_INTEREST_OPTIONS)[number]>('Cloud');
@@ -75,6 +86,7 @@ export function WaitlistScene() {
     formState: { errors, isSubmitting },
   } = useForm<FormValues>({
     resolver: zodResolver(waitlistRegistrationSchema),
+    shouldUnregister: false,
     defaultValues: {
       fullName: '',
       email: '',
@@ -86,15 +98,22 @@ export function WaitlistScene() {
     },
   });
 
-  // Cursor-reactive optical reflection on Waitlist glass container (direct CSS vars, zero React state churn)
-  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (reducedMotion || e.pointerType === 'touch') return;
-    const card = glassCardRef.current;
-    if (!card) return;
-    const rect = card.getBoundingClientRect();
-    card.style.setProperty('--wx', `${Math.round(e.clientX - rect.left)}px`);
-    card.style.setProperty('--wy', `${Math.round(e.clientY - rect.top)}px`);
-  };
+  // Smoothly track active step content height so container transitions cleanly (450–600ms)
+  useLayoutEffect(() => {
+    const inner = stepContentRef.current;
+    if (!inner || confirmed) return;
+
+    const measure = () => {
+      const h = inner.offsetHeight;
+      if (h > 0) setStepHeight(h);
+    };
+
+    measure();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(measure);
+    ro.observe(inner);
+    return () => ro.disconnect();
+  }, [step, confirmed, errors, step1Error, serverError]);
 
   const handleContinueStep = async () => {
     setStep1Error(null);
@@ -192,17 +211,19 @@ export function WaitlistScene() {
   };
 
   const capturedEmail = getValues('email');
+  const inputBaseClass =
+    'w-full rounded-xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3 font-body text-[15.5px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-all duration-200 focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none';
 
   return (
     <section
       id="waitlist"
       ref={sectionRef}
       aria-label="Early Access Waitlist"
-      className="relative z-10 scroll-mt-20 overflow-x-clip border-t border-[var(--border)] bg-[var(--background)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
+      className="relative z-10 scroll-mt-24 overflow-x-clip border-t border-[var(--border)] bg-[var(--background)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[440px] w-[760px] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[720px] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full opacity-40 blur-3xl"
         style={{
           background:
             'radial-gradient(ellipse at center, var(--ambient-glow) 0%, transparent 72%)',
@@ -210,339 +231,489 @@ export function WaitlistScene() {
       />
 
       <div className="relative z-10 mx-auto max-w-3xl">
-        <div className="waitlist-head mb-12 text-center">
-          <h2 className="font-display text-[clamp(36px,4.8vw,68px)] font-normal leading-[1.06] tracking-[-0.03em] text-[var(--foreground)]">
+        <div className="waitlist-head mb-10 text-center sm:mb-12">
+          <h2 className="font-display text-[length:var(--fs-heading)] font-normal leading-[1.06] tracking-[-0.03em] text-[var(--foreground)]">
             {WAITLIST_SECTION_CONTENT.heading}
           </h2>
-          <p className="mt-5 font-body text-[18px] leading-[1.65] text-[var(--foreground-secondary)] sm:text-[21px]">
+          <p className="mt-4 mx-auto max-w-[54ch] font-body text-[length:var(--fs-body)] leading-[1.6] text-[var(--foreground-secondary)]">
             {WAITLIST_SECTION_CONTENT.subhead}
           </p>
         </div>
 
         {!confirmed ? (
-          <div
-            ref={glassCardRef}
-            onPointerMove={handleCardPointerMove}
-            className="waitlist-form-reveal glass-optical group relative overflow-hidden rounded-3xl p-7 sm:p-10"
+          <BorderGlow
+            edgeSensitivity={30}
+            glowColor="217 91 60"
+            borderRadius={28}
+            glowRadius={40}
+            glowIntensity={0.95}
+            coneSpread={25}
+            animated={false}
+            colors={glowColors}
+            className="waitlist-form-reveal"
           >
-            {/* Cursor-tracking glass specular reflection */}
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-              style={{
-                background:
-                  'radial-gradient(360px circle at var(--wx, 50%) var(--wy, 20%), var(--orb-specular), transparent 70%)',
-              }}
-            />
+            <div className="glass-optical relative rounded-[28px] p-6 sm:p-9 lg:p-10">
+              {/* Clean Animated Progress Header */}
+              <div className="mb-7">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3 font-body text-[14.5px]">
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[12.5px] font-medium transition-colors duration-300',
+                          step === 1
+                            ? 'bg-[var(--accent)] text-white shadow-[0_0_12px_var(--ambient-glow)]'
+                            : 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                        )}
+                      >
+                        {step === 2 ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : '1'}
+                      </span>
+                      <span
+                        className={cn(
+                          'transition-colors duration-300',
+                          step === 1
+                            ? 'font-medium text-[var(--foreground)]'
+                            : 'text-[var(--foreground-secondary)]'
+                        )}
+                      >
+                        Email
+                      </span>
+                    </div>
 
-            <div className="relative z-10">
-              <div className="mb-7 flex items-center justify-between border-b border-[var(--border)] pb-4">
-                <div className="flex items-center gap-2.5 font-body text-[15px]">
-                  <span
-                    className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[14px]',
-                      step === 1
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                    )}
-                  >
-                    1
-                  </span>
-                  <span
-                    className={
-                      step === 1 ? 'font-medium text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'
-                    }
-                  >
-                    Email
-                  </span>
-                  <span className="text-[var(--foreground-muted)]">/</span>
-                  <span
-                    className={cn(
-                      'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[14px]',
-                      step === 2
-                        ? 'bg-[var(--accent)] text-white'
-                        : 'border border-[var(--border)] text-[var(--foreground-muted)]'
-                    )}
-                  >
-                    2
-                  </span>
-                  <span
-                    className={
-                      step === 2 ? 'font-medium text-[var(--foreground)]' : 'text-[var(--foreground-muted)]'
-                    }
-                  >
-                    Profile &amp; Use Case
+                    <span className="h-px w-6 bg-[var(--border)]" aria-hidden="true" />
+
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={cn(
+                          'flex h-6 w-6 items-center justify-center rounded-full font-mono text-[12.5px] font-medium transition-colors duration-300',
+                          step === 2
+                            ? 'bg-[var(--accent)] text-white shadow-[0_0_12px_var(--ambient-glow)]'
+                            : 'border border-[var(--border)] text-[var(--foreground-muted)]'
+                        )}
+                      >
+                        2
+                      </span>
+                      <span
+                        className={cn(
+                          'transition-colors duration-300',
+                          step === 2
+                            ? 'font-medium text-[var(--foreground)]'
+                            : 'text-[var(--foreground-muted)]'
+                        )}
+                      >
+                        Profile &amp; Use Case
+                      </span>
+                    </div>
+                  </div>
+
+                  <span className="shrink-0 font-mono text-[13px] text-[var(--foreground-muted)]">
+                    {step} / 2
                   </span>
                 </div>
 
-                <span className="font-mono text-[14px] text-[var(--foreground-muted)]">
-                  Step {step} of 2
-                </span>
+                {/* Continuous animated step progress track */}
+                <div
+                  aria-hidden="true"
+                  className="mt-4 h-[2px] w-full overflow-hidden rounded-full bg-[var(--border)]"
+                >
+                  <motion.div
+                    initial={false}
+                    animate={{ scaleX: step === 1 ? 0.5 : 1 }}
+                    transition={
+                      reducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.52, ease: FIELD_EASE }
+                    }
+                    className="h-full origin-left rounded-full bg-[var(--accent)]"
+                  />
+                </div>
               </div>
 
-              <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-6" noValidate>
-                {step === 1 ? (
-                  <>
-                    <label className="flex flex-col gap-2.5">
-                      <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                        Work or personal email address *
-                      </span>
-                      <div className="flex flex-col gap-3 sm:flex-row">
-                        <input
-                          type="email"
-                          placeholder="you@company.com"
-                          autoComplete="email"
-                          {...register('email')}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault();
-                              void handleContinueStep();
-                            }
-                          }}
-                          className="flex-1 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3.5 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleContinueStep}
-                          className="btn-primary-gloss group/btn inline-flex cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-7 py-3.5 font-body text-[16px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(59,130,246,0.5)] transition-all hover:brightness-110 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
+              <form onSubmit={handleSubmit(onSubmit)} noValidate>
+                {/* Smooth height-transitioning container (keeps overflow visible so StarBorder glow is never clipped) */}
+                <motion.div
+                  ref={contentWrapRef}
+                  animate={
+                    reducedMotion || stepHeight === 'auto'
+                      ? undefined
+                      : { height: stepHeight }
+                  }
+                  transition={{ duration: 0.52, ease: FIELD_EASE }}
+                  className="overflow-visible"
+                >
+                  <div ref={stepContentRef}>
+                    <AnimatePresence mode="wait" initial={false}>
+                      {step === 1 ? (
+                        <motion.div
+                          key="waitlist-step-1"
+                          initial={reducedMotion ? false : { opacity: 0, y: 12 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -16 }}
+                          transition={{ duration: 0.32, ease: FIELD_EASE }}
+                          className="flex flex-col gap-5 pb-1"
                         >
-                          <span>Continue</span>
-                          <ArrowRight
-                            className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5"
+                          <label className="flex flex-col gap-2.5">
+                            <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
+                              Work or personal email address *
+                            </span>
+                            <div className="flex flex-col gap-3 sm:flex-row">
+                              <input
+                                type="email"
+                                placeholder="you@company.com"
+                                autoComplete="email"
+                                {...register('email')}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    e.preventDefault();
+                                    void handleContinueStep();
+                                  }
+                                }}
+                                className="flex-1 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3.5 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-all duration-200 focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
+                              />
+                              <SpecularButton
+                                type="button"
+                                onClick={handleContinueStep}
+                                size="lg"
+                                radius={16}
+                                tint="#ffffff"
+                                tintOpacity={0.04}
+                                textColor="#f5f5f5"
+                                lineColor="#ffffff"
+                                baseColor={isLight ? '#93c5fd' : '#525252'}
+                                intensity={1}
+                                idleIntensity={0.35}
+                                shineSize={10}
+                                shineFade={34}
+                                thickness={1.2}
+                                glow={isLight ? 0.65 : 1}
+                                followMouse
+                                proximity={250}
+                                className="btn-primary-gloss group/btn shrink-0 bg-[var(--accent)] px-7 py-3.5 font-body text-[15.5px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98]"
+                                contentClassName="gap-2"
+                              >
+                                <span>Continue</span>
+                                <ArrowRight
+                                  className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5"
+                                  aria-hidden="true"
+                                />
+                              </SpecularButton>
+                            </div>
+                            {(step1Error || errors.email) && (
+                              <span role="alert" className="text-[14px] text-[var(--error)]">
+                                {step1Error || errors.email?.message}
+                              </span>
+                            )}
+                          </label>
+
+                          <p className="font-body text-[14.5px] leading-[1.6] text-[var(--foreground-muted)]">
+                            {WAITLIST_SECTION_CONTENT.privacyNote}
+                          </p>
+                        </motion.div>
+                      ) : (
+                        <motion.div
+                          key="waitlist-step-2"
+                          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
+                          transition={{ duration: 0.42, ease: FIELD_EASE }}
+                          className="flex flex-col gap-5 pb-1"
+                        >
+                          {/* Confirmed Email Recap Strip */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.34, delay: 0.04, ease: FIELD_EASE }}
+                            className="glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <span className="font-body text-[13.5px] text-[var(--foreground-muted)]">
+                                Email:
+                              </span>
+                              <span className="truncate font-body text-[15px] font-medium text-[var(--foreground)]">
+                                {capturedEmail}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setStep(1)}
+                              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 font-body text-[13.5px] font-medium text-[var(--accent)] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                            >
+                              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>Edit</span>
+                            </button>
+                          </motion.div>
+
+                          {/* Row 1: Name & Organization */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.36, delay: 0.08, ease: FIELD_EASE }}
+                            className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5"
+                          >
+                            <label className="flex flex-col gap-2">
+                              <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                                Full Name *
+                              </span>
+                              <input
+                                type="text"
+                                placeholder="Elena Vance"
+                                autoComplete="name"
+                                {...register('fullName')}
+                                className={inputBaseClass}
+                              />
+                              {errors.fullName && (
+                                <span role="alert" className="text-[13.5px] text-[var(--error)]">
+                                  {errors.fullName.message}
+                                </span>
+                              )}
+                            </label>
+
+                            <label className="flex flex-col gap-2">
+                              <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                                Company / Organization{' '}
+                                <span className="font-normal text-[var(--foreground-muted)]">
+                                  (Optional)
+                                </span>
+                              </span>
+                              <input
+                                type="text"
+                                placeholder="Vance AI Labs"
+                                autoComplete="organization"
+                                {...register('organization')}
+                                className={inputBaseClass}
+                              />
+                            </label>
+                          </motion.div>
+
+                          {/* Row 2: Role & Primary Use Case */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.36, delay: 0.13, ease: FIELD_EASE }}
+                            className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5"
+                          >
+                            <label className="flex flex-col gap-2">
+                              <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                                Role *
+                              </span>
+                              <select
+                                {...register('role')}
+                                defaultValue=""
+                                className={cn(inputBaseClass, 'bg-[var(--surface)]')}
+                              >
+                                <option value="" disabled>
+                                  Select your role
+                                </option>
+                                {WAITLIST_ROLES.map((r) => (
+                                  <option key={r} value={r}>
+                                    {r}
+                                  </option>
+                                ))}
+                              </select>
+                              {errors.role && (
+                                <span role="alert" className="text-[13.5px] text-[var(--error)]">
+                                  {errors.role.message}
+                                </span>
+                              )}
+                            </label>
+
+                            <label className="flex flex-col gap-2">
+                              <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                                Primary Use Case *
+                              </span>
+                              <select
+                                {...register('useCase')}
+                                defaultValue=""
+                                className={cn(inputBaseClass, 'bg-[var(--surface)]')}
+                              >
+                                <option value="" disabled>
+                                  Select primary use case
+                                </option>
+                                {WAITLIST_USE_CASES.map((uc) => (
+                                  <option key={uc} value={uc}>
+                                    {uc}
+                                  </option>
+                                ))}
+                              </select>
+                              {errors.useCase && (
+                                <span role="alert" className="text-[13.5px] text-[var(--error)]">
+                                  {errors.useCase.message}
+                                </span>
+                              )}
+                            </label>
+                          </motion.div>
+
+                          {/* Row 3: Deployment Preference */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.36, delay: 0.18, ease: FIELD_EASE }}
+                            className="flex flex-col gap-2"
+                          >
+                            <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                              Deployment Interest
+                            </span>
+                            <div
+                              role="radiogroup"
+                              aria-label="Deployment interest"
+                              className="grid grid-cols-2 gap-2.5 sm:grid-cols-4"
+                            >
+                              {DEPLOYMENT_INTEREST_OPTIONS.map((opt) => {
+                                const selected = deploymentInterest === opt;
+                                return (
+                                  <button
+                                    key={opt}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={selected}
+                                    onClick={() => setDeploymentInterest(opt)}
+                                    className={cn(
+                                      'cursor-pointer rounded-xl border px-3.5 py-2.5 font-body text-[14.5px] font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                                      selected
+                                        ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--foreground)] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]'
+                                        : 'border-[var(--border)] bg-[var(--glass-subtle)] text-[var(--foreground-secondary)] hover:border-[var(--glass-border)] hover:text-[var(--foreground)]'
+                                    )}
+                                  >
+                                    {opt}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </motion.div>
+
+                          {/* Row 4: Message Textarea */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.36, delay: 0.22, ease: FIELD_EASE }}
+                          >
+                            <label className="flex flex-col gap-2">
+                              <span className="font-body text-[14.5px] font-medium text-[var(--foreground)]">
+                                What do you want to build or solve?{' '}
+                                <span className="font-normal text-[var(--foreground-muted)]">
+                                  (Optional)
+                                </span>
+                              </span>
+                              <textarea
+                                rows={3}
+                                placeholder="A support assistant that cites live sources, a research workflow…"
+                                {...register('message')}
+                                className={cn(inputBaseClass, 'resize-y min-h-[86px]')}
+                              />
+                            </label>
+                          </motion.div>
+
+                          <input
+                            type="text"
+                            value={honeypot}
+                            onChange={(e) => setHoneypot(e.target.value)}
+                            className="hidden"
+                            tabIndex={-1}
+                            autoComplete="off"
                             aria-hidden="true"
                           />
-                        </button>
-                      </div>
-                      {(step1Error || errors.email) && (
-                        <span role="alert" className="text-[14px] text-[var(--error)]">
-                          {step1Error || errors.email?.message}
-                        </span>
-                      )}
-                    </label>
 
-                    <p className="font-body text-[15px] leading-[1.6] text-[var(--foreground-muted)]">
-                      {WAITLIST_SECTION_CONTENT.privacyNote}
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <div className="glass-subtle flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-3">
-                      <div className="flex items-center gap-2.5">
-                        <span className="font-body text-[14px] text-[var(--foreground-muted)]">
-                          Email:
-                        </span>
-                        <span className="font-body text-[16px] font-medium text-[var(--foreground)]">
-                          {capturedEmail}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setStep(1)}
-                        className="inline-flex cursor-pointer items-center gap-1.5 font-body text-[14px] font-medium text-[var(--accent)] hover:underline"
-                      >
-                        <ArrowLeft className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </button>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <label className="flex flex-col gap-2">
-                        <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                          Full Name *
-                        </span>
-                        <input
-                          type="text"
-                          placeholder="Elena Vance"
-                          {...register('fullName')}
-                          className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                        />
-                        {errors.fullName && (
-                          <span className="text-[14px] text-[var(--error)]">
-                            {errors.fullName.message}
-                          </span>
-                        )}
-                      </label>
-
-                      <label className="flex flex-col gap-2">
-                        <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                          Company / Organization (Optional)
-                        </span>
-                        <input
-                          type="text"
-                          placeholder="Vance AI Labs"
-                          {...register('organization')}
-                          className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                        />
-                      </label>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                      <label className="flex flex-col gap-2">
-                        <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                          Role *
-                        </span>
-                        <select
-                          {...register('role')}
-                          defaultValue=""
-                          className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-3 font-body text-[16px] text-[var(--foreground)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                        >
-                          <option value="" disabled>
-                            Select your role
-                          </option>
-                          {WAITLIST_ROLES.map((r) => (
-                            <option key={r} value={r}>
-                              {r}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.role && (
-                          <span className="text-[14px] text-[var(--error)]">{errors.role.message}</span>
-                        )}
-                      </label>
-
-                      <label className="flex flex-col gap-2">
-                        <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                          Primary Use Case *
-                        </span>
-                        <select
-                          {...register('useCase')}
-                          defaultValue=""
-                          className="rounded-xl border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-3 font-body text-[16px] text-[var(--foreground)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                        >
-                          <option value="" disabled>
-                            Select primary use case
-                          </option>
-                          {WAITLIST_USE_CASES.map((uc) => (
-                            <option key={uc} value={uc}>
-                              {uc}
-                            </option>
-                          ))}
-                        </select>
-                        {errors.useCase && (
-                          <span className="text-[14px] text-[var(--error)]">
-                            {errors.useCase.message}
-                          </span>
-                        )}
-                      </label>
-                    </div>
-
-                    <div className="flex flex-col gap-2">
-                      <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                        Deployment Interest
-                      </span>
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {DEPLOYMENT_INTEREST_OPTIONS.map((opt) => (
-                          <button
-                            key={opt}
-                            type="button"
-                            onClick={() => setDeploymentInterest(opt)}
-                            className={cn(
-                              'cursor-pointer rounded-xl border px-3.5 py-2.5 font-body text-[15px] font-medium transition-all',
-                              deploymentInterest === opt
-                                ? 'border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--foreground)]'
-                                : 'border-[var(--border)] bg-[var(--glass-subtle)] text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
-                            )}
+                          {/* Consent Checkbox */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.34, delay: 0.26, ease: FIELD_EASE }}
                           >
-                            {opt}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
+                            <label className="flex cursor-pointer items-start gap-3">
+                              <input
+                                type="checkbox"
+                                {...register('consent')}
+                                className="mt-1 h-4 w-4 shrink-0 rounded border-[var(--glass-border)] bg-[var(--glass-subtle)] text-[var(--accent)] focus:ring-[var(--accent)]"
+                              />
+                              <span className="font-body text-[14.5px] leading-[1.58] text-[var(--foreground-secondary)]">
+                                I agree to the{' '}
+                                <Link
+                                  href="/privacy"
+                                  prefetch={false}
+                                  className="text-[var(--accent)] hover:underline"
+                                >
+                                  Privacy Policy
+                                </Link>{' '}
+                                and consent to receiving waitlist status updates and early-access
+                                announcements.
+                              </span>
+                            </label>
+                            {errors.consent && (
+                              <span role="alert" className="mt-1.5 block text-[13.5px] text-[var(--error)]">
+                                {errors.consent.message}
+                              </span>
+                            )}
+                          </motion.div>
 
-                    <label className="flex flex-col gap-2">
-                      <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
-                        What do you want to build or solve? (Optional)
-                      </span>
-                      <textarea
-                        rows={3}
-                        placeholder="A support assistant that cites live sources, a research workflow…"
-                        {...register('message')}
-                        className="rounded-xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-shadow focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
-                      />
-                    </label>
+                          {serverError && (
+                            <div
+                              role="alert"
+                              className="rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 font-body text-[14px] text-[var(--error)]"
+                            >
+                              {serverError}
+                            </div>
+                          )}
 
-                    <input
-                      type="text"
-                      value={honeypot}
-                      onChange={(e) => setHoneypot(e.target.value)}
-                      className="hidden"
-                      tabIndex={-1}
-                      autoComplete="off"
-                      aria-hidden="true"
-                    />
+                          {/* Final Submission CTA with React Bits StarBorder (exclusive use) */}
+                          <motion.div
+                            initial={reducedMotion ? false : { opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.36, delay: 0.3, ease: FIELD_EASE }}
+                            className="pt-1"
+                          >
+                            <StarBorder
+                              type="submit"
+                              disabled={isSubmitting}
+                              color="#ffffff"
+                              trailColor={isLight ? '#BAE6FD' : '#E0F2FE'}
+                              outerGlowColor={isLight ? '#2563EB' : undefined}
+                              backgroundColor={
+                                isLight
+                                  ? 'linear-gradient(165deg, #3b82f6 0%, #245ce1 50%, #1d4ed8 100%)'
+                                  : 'linear-gradient(165deg, #4b8dff 0%, #3b82f6 50%, #2563eb 100%)'
+                              }
+                              textColor="#ffffff"
+                              borderColor={
+                                isLight ? 'rgba(186, 230, 253, 0.48)' : 'rgba(255, 255, 255, 0.24)'
+                              }
+                              duration={4}
+                              direction="clockwise"
+                              stars={1}
+                              trailLength={0.3}
+                              thickness={1.5}
+                              radius={12}
+                              glow={0.85}
+                              hover="lap"
+                              sparkle={false}
+                              clickPulse
+                              theme="dark"
+                              style={{
+                                boxShadow: isLight
+                                  ? '0 10px 28px -8px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35)'
+                                  : '0 10px 28px -8px rgba(59, 130, 246, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
+                              }}
+                              className="w-full py-3.5 text-[15.5px] font-medium transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985]"
+                            >
+                              {isSubmitting ? (
+                                <>
+                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                                  <span>Registering...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span>{WAITLIST_SECTION_CONTENT.ctaLabel}</span>
+                                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                                </>
+                              )}
+                            </StarBorder>
+                          </motion.div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </motion.div>
 
-                    <label className="flex cursor-pointer items-start gap-3">
-                      <input
-                        type="checkbox"
-                        {...register('consent')}
-                        className="mt-1 h-4 w-4 rounded border-[var(--glass-border)] bg-[var(--glass-subtle)] text-[var(--accent)] focus:ring-[var(--accent)]"
-                      />
-                      <span className="font-body text-[15px] leading-relaxed text-[var(--foreground-secondary)]">
-                        I agree to the{' '}
-                        <Link
-                          href="/privacy"
-                          prefetch={false}
-                          className="text-[var(--accent)] hover:underline"
-                        >
-                          Privacy Policy
-                        </Link>{' '}
-                        and consent to receiving waitlist status updates and early-access announcements.
-                      </span>
-                    </label>
-                    {errors.consent && (
-                      <span className="text-[14px] text-[var(--error)]">
-                        {errors.consent.message}
-                      </span>
-                    )}
-
-                    {serverError && (
-                      <div
-                        role="alert"
-                        className="rounded-xl border border-[var(--error)]/40 bg-[var(--error)]/10 px-4 py-3 font-body text-[14px] text-[var(--error)]"
-                      >
-                        {serverError}
-                      </div>
-                    )}
-
-                    <div className="flex justify-center pt-1">
-                      <StarBorder
-                        type="submit"
-                        disabled={isSubmitting}
-                        color={isLight ? '#93c5fd' : '#ffffff'}
-                        trailColor={isLight ? '#ffffff' : '#93c5fd'}
-                        backgroundColor={isLight ? 'linear-gradient(165deg, #4278f5 0%, #245ce1 45%, #1745c2 100%)' : undefined}
-                        textColor={isLight ? '#ffffff' : undefined}
-                        borderColor={isLight ? 'rgba(255, 255, 255, 0.45)' : undefined}
-                        duration={4}
-                        direction="clockwise"
-                        stars={1}
-                        trailLength={0.3}
-                        thickness={1}
-                        radius={14}
-                        glow={isLight ? 0.35 : 0.55}
-                        hover="lap"
-                        sparkle={false}
-                        clickPulse
-                        theme={isLight ? 'light' : 'dark'}
-                        className="btn-primary-gloss w-full"
-                      >
-                        {isSubmitting ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                            <span>Registering...</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>{WAITLIST_SECTION_CONTENT.ctaLabel}</span>
-                            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                          </>
-                        )}
-                      </StarBorder>
-                    </div>
-                  </>
-                )}
-
-                <p className="text-center font-body text-[15px] text-[var(--foreground-secondary)]">
+                <p className="mt-6 text-center font-body text-[14.5px] text-[var(--foreground-secondary)]">
                   Already registered?{' '}
                   <Link href="/status" prefetch={false} className="editorial-link text-[var(--accent)]">
                     Check your waitlist status
@@ -550,110 +721,121 @@ export function WaitlistScene() {
                 </p>
               </form>
             </div>
-          </div>
+          </BorderGlow>
         ) : (
-          <div
-            role="status"
-            aria-live="polite"
-            className="glass-optical flex flex-col items-center gap-6 rounded-3xl p-8 text-center sm:p-10"
+          <BorderGlow
+            edgeSensitivity={30}
+            glowColor="217 91 60"
+            borderRadius={28}
+            glowRadius={40}
+            glowIntensity={0.85}
+            coneSpread={25}
+            animated={false}
+            colors={glowColors}
           >
-            <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--success)]/40 bg-[var(--success)]/15 text-[var(--success)]">
-              <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <h3 className="font-display text-3xl font-normal text-[var(--foreground)]">
-                You&apos;re on the list!
-              </h3>
-              <p className="max-w-lg font-body text-[16px] text-[var(--foreground-secondary)]">
-                Thank you for joining the SearchEngine waitlist. Your registration is saved with
-                status <strong className="text-[var(--foreground)]">Pending</strong> for review.
-              </p>
-            </div>
-
-            <div className="glass-subtle flex w-full flex-col items-center justify-between gap-3 rounded-xl p-4 sm:flex-row">
-              <div className="flex flex-col items-start">
-                <span className="font-body text-[14px] text-[var(--foreground-muted)]">
-                  Waitlist Reference ID
-                </span>
-                <span className="font-mono text-[16px] text-[var(--accent-amber)] tabular-nums">
-                  {confirmed.referenceId}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={handleCopyRef}
-                className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-2 font-body text-[14px] text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
-              >
-                {copied ? (
-                  <Check className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
-                ) : (
-                  <Copy className="h-4 w-4" aria-hidden="true" />
-                )}
-                <span>{copied ? 'Copied' : 'Copy ID'}</span>
-              </button>
-            </div>
-
-            <div className="glass-subtle flex w-full flex-col gap-3 rounded-xl p-5 text-left">
-              <div className="flex items-center justify-between">
-                <h4 className="font-title text-[16px] font-medium text-[var(--foreground)]">
-                  Email Communication Preferences
-                </h4>
-                {savingPrefs && (
-                  <span className="font-body text-[14px] text-[var(--accent)]">Saving...</span>
-                )}
+            <div
+              role="status"
+              aria-live="polite"
+              className="glass-optical flex flex-col items-center gap-6 rounded-[28px] p-8 text-center sm:p-10"
+            >
+              <div className="flex h-14 w-14 items-center justify-center rounded-full border border-[var(--success)]/40 bg-[var(--success)]/15 text-[var(--success)]">
+                <CheckCircle2 className="h-7 w-7" aria-hidden="true" />
               </div>
 
-              <label className="flex cursor-pointer items-center justify-between">
-                <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
-                  Early Access Invitations (Essential)
-                </span>
-                <input
-                  type="checkbox"
-                  checked
-                  disabled
-                  className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)]"
-                />
-              </label>
+              <div className="flex flex-col gap-2">
+                <h3 className="font-display text-3xl font-normal text-[var(--foreground)]">
+                  You&apos;re on the list!
+                </h3>
+                <p className="max-w-lg font-body text-[16px] text-[var(--foreground-secondary)]">
+                  Thank you for joining the SearchEngine waitlist. Your registration is saved with
+                  status <strong className="text-[var(--foreground)]">Pending</strong> for review.
+                </p>
+              </div>
 
-              <label className="flex cursor-pointer items-center justify-between">
-                <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
-                  Development Progress &amp; Roadmap Updates
-                </span>
-                <input
-                  type="checkbox"
-                  checked={confirmed.emailPreferences.roadmap}
-                  onChange={(e) => handlePreferenceToggle('roadmap', e.target.checked)}
-                  className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] focus:ring-[var(--accent)]"
-                />
-              </label>
+              <div className="glass-subtle flex w-full flex-col items-center justify-between gap-3 rounded-xl p-4 sm:flex-row">
+                <div className="flex flex-col items-start">
+                  <span className="font-body text-[14px] text-[var(--foreground-muted)]">
+                    Waitlist Reference ID
+                  </span>
+                  <span className="font-mono text-[16px] text-[var(--accent-amber)] tabular-nums">
+                    {confirmed.referenceId}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyRef}
+                  className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-[var(--glass-border)] bg-[var(--surface)] px-4 py-2 font-body text-[14px] text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
+                >
+                  {copied ? (
+                    <Check className="h-4 w-4 text-[var(--success)]" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>{copied ? 'Copied' : 'Copy ID'}</span>
+                </button>
+              </div>
 
-              <label className="flex cursor-pointer items-center justify-between">
-                <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
-                  Beta Launch Announcements
-                </span>
-                <input
-                  type="checkbox"
-                  checked={confirmed.emailPreferences.announcements}
-                  onChange={(e) => handlePreferenceToggle('announcements', e.target.checked)}
-                  className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] focus:ring-[var(--accent)]"
-                />
-              </label>
+              <div className="glass-subtle flex w-full flex-col gap-3 rounded-xl p-5 text-left">
+                <div className="flex items-center justify-between">
+                  <h4 className="font-title text-[16px] font-medium text-[var(--foreground)]">
+                    Email Communication Preferences
+                  </h4>
+                  {savingPrefs && (
+                    <span className="font-body text-[14px] text-[var(--accent)]">Saving...</span>
+                  )}
+                </div>
+
+                <label className="flex cursor-pointer items-center justify-between">
+                  <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
+                    Early Access Invitations (Essential)
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked
+                    disabled
+                    className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between">
+                  <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
+                    Development Progress &amp; Roadmap Updates
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={confirmed.emailPreferences.roadmap}
+                    onChange={(e) => handlePreferenceToggle('roadmap', e.target.checked)}
+                    className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] focus:ring-[var(--accent)]"
+                  />
+                </label>
+
+                <label className="flex cursor-pointer items-center justify-between">
+                  <span className="font-body text-[15px] text-[var(--foreground-secondary)]">
+                    Beta Launch Announcements
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={confirmed.emailPreferences.announcements}
+                    onChange={(e) => handlePreferenceToggle('announcements', e.target.checked)}
+                    className="rounded border-[var(--border)] bg-[var(--surface)] text-[var(--accent)] focus:ring-[var(--accent)]"
+                  />
+                </label>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+                <Link
+                  href="/status"
+                  prefetch={false}
+                  className="glass-frosted rounded-xl px-5 py-2.5 font-body text-[15px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
+                >
+                  Track Registration Status
+                </Link>
+              </div>
             </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              <Link
-                href="/status"
-                prefetch={false}
-                className="glass-frosted rounded-xl px-5 py-2.5 font-body text-[15px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
-              >
-                Track Registration Status
-              </Link>
-            </div>
-          </div>
+          </BorderGlow>
         )}
 
-        <p className="mt-8 font-body text-[15px] leading-[1.65] text-[var(--foreground-secondary)]">
+        <p className="mt-8 font-body text-[14.5px] leading-[1.65] text-[var(--foreground-secondary)]">
           <strong className="font-medium text-[var(--foreground)]">What to expect.</strong>{' '}
           {WAITLIST_SECTION_CONTENT.expectationNote}
         </p>

@@ -1,44 +1,81 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Search } from 'lucide-react';
 import { AUDIENCE_CONTENT } from '@/data/capabilities';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
-import { setupFocusRevealSection } from '@/lib/motion/focusReveal';
 import { cn } from '@/lib/utils';
 
-const RADIAL_POSITIONS = [
-  { x: 50, y: 12 },
-  { x: 81, y: 37 },
-  { x: 72, y: 81 },
-  { x: 28, y: 81 },
-  { x: 19, y: 37 },
-] as const;
-
 export function AudienceSection() {
-  const [activeIdx, setActiveIdx] = useState(0);
   const { heading, subhead, groups } = AUDIENCE_CONTENT;
   const sectionRef = useRef<HTMLElement>(null);
   const reducedMotion = useReducedMotion();
+  const [activeIdx, setActiveIdx] = useState(0);
 
   useEffect(() => {
     const el = sectionRef.current;
     if (!el || reducedMotion) return;
-    let mounted = true;
-    let cleanup: (() => void) | undefined;
 
-    setupFocusRevealSection(el, [
-      { selector: '.audience-head', y: 20, scale: 0.97, blur: 5 },
-      { selector: '.audience-constellation', y: 16, scale: 0.96, blur: 5 },
-      { selector: '.audience-mobile-card', y: 20, scale: 0.96, blur: 4, stagger: 0.07 },
-    ]).then((fn) => {
-      if (mounted) cleanup = fn;
-      else fn();
-    });
+    let mounted = true;
+    let ctx: { revert: () => void } | null = null;
+
+    const setup = async () => {
+      const [{ default: gsap }, { ScrollTrigger }] = await Promise.all([
+        import('gsap'),
+        import('gsap/ScrollTrigger'),
+      ]);
+      if (!mounted) return;
+      gsap.registerPlugin(ScrollTrigger);
+
+      ctx = gsap.context(() => {
+        const rows = gsap.utils.toArray<HTMLElement>('.audience-role-row');
+
+        rows.forEach((row, idx) => {
+          const title = row.querySelector<HTMLElement>('.audience-role-title');
+          const desc = row.querySelector<HTMLElement>('.audience-role-desc');
+
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: row,
+              start: 'top 86%',
+              end: 'top 46%',
+              scrub: 0.45,
+              onEnter: () => setActiveIdx(idx),
+              onEnterBack: () => setActiveIdx(idx),
+            },
+          });
+
+          if (title) {
+            tl.fromTo(
+              title,
+              { clipPath: 'inset(0% 100% 0% 0%)', opacity: 0.25, x: -12 },
+              {
+                clipPath: 'inset(0% 0% 0% 0%)',
+                opacity: 1,
+                x: 0,
+                duration: 0.55,
+                ease: 'power2.out',
+              },
+              0
+            );
+          }
+
+          if (desc) {
+            tl.fromTo(
+              desc,
+              { opacity: 0, y: 10 },
+              { opacity: 1, y: 0, duration: 0.45, ease: 'power2.out' },
+              0.38
+            );
+          }
+        });
+      }, el);
+    };
+
+    setup();
 
     return () => {
       mounted = false;
-      cleanup?.();
+      ctx?.revert();
     };
   }, [reducedMotion]);
 
@@ -46,116 +83,87 @@ export function AudienceSection() {
     <section
       id="audience"
       ref={sectionRef}
-      aria-label="Who It Is For"
-      className="relative overflow-x-clip border-t border-[var(--border)] bg-[var(--background-secondary)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
+      aria-label="Who should join"
+      className="relative scroll-mt-24 overflow-x-clip border-t border-[var(--border)] bg-[var(--background-secondary)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
     >
-      <div className="mx-auto max-w-[1440px]">
-        <div className="audience-head mx-auto max-w-3xl text-center">
-          <h2 className="font-display text-[length:var(--fs-heading)] font-normal leading-[1.06] tracking-[-0.03em] text-[var(--foreground)]">
-            {heading}
-          </h2>
-          <p className="mt-5 mx-auto max-w-[62ch] font-body text-[length:var(--fs-body)] leading-[1.65] text-[var(--foreground-secondary)]">
-            {subhead}
-          </p>
+      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
+        {/* Left Sticky Heading Column (Desktop) */}
+        <div className="lg:col-span-5">
+          <div className="lg:sticky lg:top-28">
+            <h2 className="font-display text-[length:var(--fs-heading)] font-normal leading-[1.05] tracking-[-0.03em] text-[var(--foreground)]">
+              {heading}
+            </h2>
+            <p className="mt-5 max-w-[44ch] font-body text-[length:var(--fs-body)] leading-[1.65] text-[var(--foreground-secondary)]">
+              {subhead}
+            </p>
+          </div>
         </div>
 
-        {/* Desktop Hover-Responsive Orbital Constellation (lg+ only so 768px tablet never clips side nodes) */}
-        <div className="audience-constellation relative mx-auto mt-14 hidden h-[clamp(440px,56vh,540px)] max-w-5xl lg:block">
-          <svg
-            viewBox="0 0 100 100"
-            preserveAspectRatio="none"
-            className="pointer-events-none absolute inset-0 h-full w-full"
-            aria-hidden="true"
-          >
-            <circle
-              cx="50"
-              cy="50"
-              r="32"
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="0.2"
-              strokeDasharray="1 1.5"
-            />
-            {RADIAL_POSITIONS.map((pos, idx) => {
-              const active = idx === activeIdx;
+        {/* Right Vertical Scroll-Driven Role Showcase */}
+        <div className="lg:col-span-7">
+          <ul className="divide-y divide-[var(--border)] border-t border-b border-[var(--border)]">
+            {groups.map((grp, idx) => {
+              const isActive = reducedMotion || idx === activeIdx;
+              const isRevealed = reducedMotion || idx <= activeIdx;
+
               return (
-                <line
-                  key={idx}
-                  x1="50"
-                  y1="50"
-                  x2={pos.x}
-                  y2={pos.y}
-                  stroke={active ? 'var(--accent)' : 'var(--connection-line)'}
-                  strokeWidth={active ? '0.55' : '0.25'}
-                  strokeDasharray={active ? undefined : '1.2 1.2'}
-                />
+                <li
+                  key={grp.id}
+                  onMouseEnter={() => setActiveIdx(idx)}
+                  className={cn(
+                    'audience-role-row group relative py-7 pl-5 transition-colors duration-300 sm:py-9 sm:pl-7',
+                    isActive ? 'text-[var(--foreground)]' : 'text-[var(--foreground-secondary)]'
+                  )}
+                >
+                  {/* Subtle vertical blue accent indicator for active role */}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'absolute left-0 top-7 bottom-7 w-[2px] rounded-full transition-all duration-300 sm:top-9 sm:bottom-9',
+                      isActive ? 'bg-[var(--accent)] opacity-100' : 'bg-transparent opacity-0'
+                    )}
+                  />
+
+                  <div className="flex flex-col gap-2 sm:flex-row sm:items-baseline sm:gap-8">
+                    <span
+                      className={cn(
+                        'shrink-0 font-mono text-[14px] font-medium transition-colors duration-300 sm:w-8',
+                        isActive ? 'text-[var(--accent)]' : 'text-[var(--foreground-muted)]'
+                      )}
+                    >
+                      0{idx + 1}
+                    </span>
+
+                    <div className="min-w-0 flex-1">
+                      <h3
+                        className={cn(
+                          'audience-role-title font-display text-[clamp(24px,2.8vw,38px)] font-normal leading-[1.15] tracking-[-0.025em] transition-colors duration-300',
+                          isActive
+                            ? 'text-[var(--foreground)]'
+                            : isRevealed
+                              ? 'text-[var(--foreground)]/80'
+                              : 'text-[var(--foreground-secondary)]'
+                        )}
+                      >
+                        {grp.label}
+                      </h3>
+
+                      <p
+                        className={cn(
+                          'audience-role-desc mt-2.5 max-w-[48ch] font-body text-[16px] leading-[1.6] transition-colors duration-300 sm:text-[17.5px]',
+                          isActive
+                            ? 'text-[var(--foreground-secondary)]'
+                            : 'text-[var(--foreground-muted)]'
+                        )}
+                      >
+                        {grp.description}
+                      </p>
+                    </div>
+                  </div>
+                </li>
               );
             })}
-          </svg>
-
-          {/* Central SearchEngine Hub */}
-          <div className="glass-optical absolute left-1/2 top-1/2 z-10 flex h-28 w-28 xl:h-32 xl:w-32 -translate-x-1/2 -translate-y-1/2 flex-col items-center justify-center rounded-full text-center">
-            <Search className="h-5 w-5 text-[var(--accent)]" aria-hidden="true" />
-            <span className="mt-1.5 font-display text-[16px] font-medium text-[var(--foreground)]">
-              SearchEngine
-            </span>
-          </div>
-
-          {groups.map((grp, idx) => {
-            const pos = RADIAL_POSITIONS[idx];
-            const active = idx === activeIdx;
-            return (
-              <button
-                key={grp.id}
-                type="button"
-                onClick={() => setActiveIdx(idx)}
-                onMouseEnter={() => setActiveIdx(idx)}
-                style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
-                className={cn(
-                  'group absolute z-20 w-[clamp(210px,20vw,260px)] -translate-x-1/2 -translate-y-1/2 cursor-pointer rounded-2xl border p-4 xl:p-5 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                  active
-                    ? 'glass-optical scale-[1.03] border-[var(--accent)] shadow-[0_18px_52px_-16px_var(--ambient-glow)]'
-                    : 'border-[var(--border)] bg-[var(--surface)]/80 hover:border-[var(--accent)]'
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'pointer-events-none -inset-1.5 absolute rounded-[20px] border border-[var(--accent)]/40 transition-opacity duration-300',
-                    active ? 'opacity-100' : 'opacity-0'
-                  )}
-                />
-                <span className="block font-display text-[18px] xl:text-[19px] font-medium leading-[1.25] text-[var(--foreground)]">
-                  {grp.label}
-                </span>
-                <span className="mt-1.5 block font-body text-[14.5px] xl:text-[15px] leading-[1.45] text-[var(--foreground-secondary)]">
-                  {grp.description}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Responsive Tablet Grid + Mobile Open Editorial List */}
-        <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:hidden">
-          {groups.map((grp, idx) => (
-            <div
-              key={grp.id}
-              className="audience-mobile-card border-t border-[var(--border)] pt-5 pb-2 sm:rounded-2xl sm:border sm:p-5"
-            >
-              <div className="flex items-baseline gap-3">
-                <span className="font-mono text-[14px] text-[var(--accent-amber)]">
-                  0{idx + 1}
-                </span>
-                <h3 className="font-display text-[21px] font-medium text-[var(--foreground)]">
-                  {grp.label}
-                </h3>
-              </div>
-              <p className="mt-2 font-body text-[16px] leading-[1.55] text-[var(--foreground-secondary)]">
-                {grp.description}
-              </p>
-            </div>
-          ))}
+          </ul>
         </div>
       </div>
     </section>

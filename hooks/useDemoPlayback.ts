@@ -166,32 +166,44 @@ export function useDemoPlayback({
       });
     }
     if (capTop !== null && devTop !== null) {
-      // Capabilities: stop at each screenful of cards so there is time to read them
+      // Capabilities: smoothly scrub through pinned Group 1 -> Group 2 sequentially
+      const capPinSpacer = capEl?.closest('.pin-spacer') as HTMLElement | null;
+      if (capPinSpacer && capEl && capPinSpacer.offsetHeight > capEl.offsetHeight + 40) {
+        const capStart = Math.max(0, docTopOf(capEl) ?? 0);
+        const capSpan = capPinSpacer.offsetHeight - capEl.offsetHeight;
+        segments.push(
+          { toY: capStart + capSpan * 0.04, duration: 0.9, ease: 'power2.inOut', pauseAfter: 0.35 },
+          { toY: capStart + capSpan * 0.38, duration: 2.3, ease: 'power1.inOut', pauseAfter: 1.5 },
+          { toY: capStart + capSpan * 0.56, duration: 1.1, ease: 'power2.inOut', pauseAfter: 0.25 },
+          { toY: capStart + capSpan * 0.92, duration: 2.3, ease: 'power1.inOut', pauseAfter: 1.5 }
+        );
+      } else {
+        segments.push({
+          toY: Math.max(0, capTop - 96),
+          duration: 2.1,
+          ease: 'power1.inOut',
+          pauseAfter: 1.4,
+        });
+        let viewBottom = capTop - 96 + window.innerHeight;
+        capEl?.querySelectorAll('article').forEach((card) => {
+          const top = docTopOf(card as HTMLElement);
+          if (top === null || top + (card as HTMLElement).offsetHeight <= viewBottom) return;
+          segments.push({ toY: top - 104, duration: 1.8, ease: 'power1.inOut', pauseAfter: 1.6 });
+          viewBottom = top - 104 + window.innerHeight;
+        });
+      }
       segments.push({
-        toY: Math.max(0, capTop - 56),
-        duration: 2.3,
-        ease: 'power1.inOut',
-        pauseAfter: 2,
-      });
-      let viewBottom = capTop - 56 + window.innerHeight;
-      capEl?.querySelectorAll('article').forEach((card) => {
-        const top = docTopOf(card as HTMLElement);
-        if (top === null || top + (card as HTMLElement).offsetHeight <= viewBottom) return;
-        segments.push({ toY: top - 96, duration: 2, ease: 'power1.inOut', pauseAfter: 3 });
-        viewBottom = top - 96 + window.innerHeight;
-      });
-      segments.push({
-        toY: Math.max(0, devTop - 56),
-        duration: 2,
+        toY: Math.max(0, devTop - 96),
+        duration: 1.8,
         ease: 'power2.inOut',
-        pauseAfter: 0.35,
+        pauseAfter: 0.75,
       });
     } else if (capTop !== null || devTop !== null) {
       segments.push({
-        toY: Math.max(0, (capTop ?? devTop ?? 0) - 56),
-        duration: 2.8,
+        toY: Math.max(0, (capTop ?? devTop ?? 0) - 96),
+        duration: 2.4,
         ease: 'power2.inOut',
-        pauseAfter: 0.3,
+        pauseAfter: 0.5,
       });
     }
 

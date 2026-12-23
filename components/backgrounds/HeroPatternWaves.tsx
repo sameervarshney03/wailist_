@@ -40,16 +40,34 @@ export function HeroPatternWaves() {
           setInView(entry.isIntersecting);
         }
       },
-      { rootMargin: '320px 0px', threshold: 0 }
+      { rootMargin: '480px 0px', threshold: 0 }
     );
 
     io.observe(el);
     return () => io.disconnect();
   }, []);
 
+  // Re-sync visibility if the browser restores the page from bfcache or tab switch
+  useEffect(() => {
+    const onShow = () => {
+      const el = wrapperRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      setInView(rect.bottom > -480 && rect.top < window.innerHeight + 480);
+    };
+    window.addEventListener('pageshow', onShow);
+    document.addEventListener('visibilitychange', onShow);
+    return () => {
+      window.removeEventListener('pageshow', onShow);
+      document.removeEventListener('visibilitychange', onShow);
+    };
+  }, []);
+
   const isLight = resolvedTheme === 'light';
-  const waveColor = isLight ? '#527FE8' : '#3b82f6';
-  const highlightColor = isLight ? '#BBCFFF' : undefined;
+  // Light mode dots darkened ~26% for crisp wave contrast against icy background.
+  // Dark mode remains identical to the existing design.
+  const waveColor = isLight ? '#2D54BA' : '#3b82f6';
+  const highlightColor = isLight ? '#6B96EE' : undefined;
   const bgColor = isLight ? 'rgba(228, 236, 252, 0)' : '#000000';
 
   return (
@@ -63,29 +81,35 @@ export function HeroPatternWaves() {
         className="absolute inset-0 transition-opacity duration-500"
         style={{
           background: isLight
-            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(187, 207, 255, 0.34) 0%, #E4ECFC 78%)'
+            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(164, 190, 248, 0.36) 0%, #E4ECFC 78%)'
             : 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(59,130,246,0.22) 0%, rgba(5,7,11,0.96) 72%)',
         }}
       />
 
       {webglReady && !reducedMotion && (
-        <div className={isLight ? 'absolute inset-0 h-full w-full opacity-95' : 'absolute inset-0 h-full w-full opacity-90'}>
+        <div
+          className={
+            isLight
+              ? 'absolute inset-0 h-full w-full opacity-100'
+              : 'absolute inset-0 h-full w-full opacity-90'
+          }
+        >
           <PatternWaves
             preset="silk"
             color={waveColor}
             highlightColor={highlightColor}
             backgroundColor={bgColor}
             luminousInk={isLight}
-            shine={isLight ? 1.25 : undefined}
-            contrast={isLight ? 1.32 : undefined}
-            depth={isLight ? 1.0 : undefined}
+            shine={isLight ? 1.32 : undefined}
+            contrast={isLight ? 1.42 : undefined}
+            depth={isLight ? 1.06 : undefined}
             fade="edges"
             interactive
-            cursorSize={isLight ? 50 : 50}
-            cursorStrength={isLight ? 0.6 : 0.6}
+            cursorSize={50}
+            cursorStrength={0.6}
             intro={false}
             paused={!inView}
-            opacity={isLight ? 0.94 : 0.88}
+            opacity={isLight ? 1.0 : 0.88}
           />
         </div>
       )}

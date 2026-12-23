@@ -7,6 +7,7 @@ export interface StarBorderProps {
   style?: CSSProperties;
   color?: string;
   trailColor?: string;
+  outerGlowColor?: string;
   duration?: number;
   thickness?: number;
   radius?: number;

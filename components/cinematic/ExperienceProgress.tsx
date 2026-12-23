@@ -8,6 +8,8 @@ import { cn } from '@/lib/utils';
 interface ExperienceProgressProps {
   activeStageIndex: number;
   progress: number;
+  progressBarRef?: React.RefObject<HTMLDivElement | null>;
+  progressLabelRef?: React.RefObject<HTMLSpanElement | null>;
   variant?: 'desktop' | 'mobile';
   onJumpToStage: (stageIndex: number) => void;
 }
@@ -15,6 +17,8 @@ interface ExperienceProgressProps {
 export function ExperienceProgress({
   activeStageIndex,
   progress,
+  progressBarRef,
+  progressLabelRef,
   variant = 'desktop',
   onJumpToStage,
 }: ExperienceProgressProps) {
@@ -78,7 +82,10 @@ export function ExperienceProgress({
           <span className="font-body text-[15px] font-medium text-[var(--foreground)]">
             Search pipeline
           </span>
-          <span className="font-mono text-[14px] text-[var(--accent)]">
+          <span
+            ref={progressLabelRef}
+            className="font-mono text-[14px] text-[var(--accent)] tabular-nums"
+          >
             {Math.round(progress * 100)}%
           </span>
         </div>
@@ -90,12 +97,13 @@ export function ExperienceProgress({
             className="absolute left-[19px] top-3 bottom-3 w-[2px] rounded-full bg-[var(--border)]"
           />
 
-          {/* Continuous glowing scroll-linked progress track */}
+          {/* Continuous glowing scroll-linked progress track (GPU scaleY driven directly by ScrollTrigger ref) */}
           <div
+            ref={progressBarRef}
             aria-hidden="true"
-            className="absolute left-[19px] top-3 w-[2px] rounded-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)] transition-[height] duration-75"
+            className="absolute left-[19px] top-3 bottom-3 w-[2px] origin-top rounded-full bg-[var(--accent)] shadow-[0_0_12px_var(--accent)] will-change-transform"
             style={{
-              height: `calc((100% - 24px) * ${fillPercent / 100})`,
+              transform: `scaleY(${Math.min(1, Math.max(0.04, fillPercent / 100))})`,
             }}
           />
 

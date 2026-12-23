@@ -82,6 +82,7 @@ export function CinematicExperience() {
       topBarTrigger = ScrollTrigger.create({
         start: 0,
         end: 'max',
+        refreshPriority: -10,
         onUpdate: (self) => {
           if (progressBarRef.current) {
             progressBarRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`;
@@ -89,6 +90,7 @@ export function CinematicExperience() {
         },
       });
 
+      ScrollTrigger.sort();
       ScrollTrigger.refresh();
     });
 
@@ -118,10 +120,10 @@ export function CinematicExperience() {
     (id: QuestionId) => {
       setSelectedQuestionId(id);
       setActivatingId(id);
-      startFromSelection(1480);
+      startFromSelection(1520);
       window.setTimeout(() => {
         setActivatingId((prev) => (prev === id ? null : prev));
-      }, 1580);
+      }, 1900);
     },
     [startFromSelection]
   );
@@ -171,8 +173,8 @@ export function CinematicExperience() {
         onJoinWaitlist={() => navigateToSection('#waitlist')}
       />
 
-      {/* Signature Overlapping Interactive Glass Spheres (#our-approach) */}
-      <KeywordSemanticSection />
+      {/* Interactive Split-Screen Keyword vs Semantic Comparison (#our-approach) */}
+      <KeywordSemanticSection question={selectedQuestion} />
 
       {/* Open Editorial Problem & Approach */}
       <ProblemSection />

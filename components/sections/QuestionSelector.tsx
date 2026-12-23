@@ -1,10 +1,14 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { ArrowRight, Search } from 'lucide-react';
 import { DEMO_QUESTIONS, type QuestionId } from '@/data/searchDemo';
 import { QUESTION_SELECTOR_CONTENT } from '@/data/capabilities';
+import { BorderGlow } from '@/components/ui/BorderGlow';
+import { SpecularButton } from '@/components/ui/SpecularButton';
+import TextType from '@/components/ui/TextType';
+import { useTheme } from '@/components/providers/ThemeProvider';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { cn } from '@/lib/utils';
 
@@ -14,251 +18,272 @@ interface QuestionSelectorProps {
   onSelectQuestion: (id: QuestionId) => void;
 }
 
-const DIRECTIONAL_INITIALS = [
-  { x: -32, y: 0, scale: 1 },
-  { x: 32, y: 0, scale: 1 },
-  { x: 0, y: 28, scale: 1 },
-  { x: 0, y: 8, scale: 0.95 },
-] as const;
-
 export function QuestionSelector({
   selectedId,
   activatingId,
   onSelectQuestion,
 }: QuestionSelectorProps) {
   const reducedMotion = useReducedMotion();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+  const sectionRef = useRef<HTMLElement>(null);
   const [hoveredId, setHoveredId] = useState<QuestionId | null>(null);
-  const [typingState, setTypingState] = useState<{
-    id: QuestionId;
-    chars: number;
-    buttonLit: boolean;
-  } | null>(null);
+  const [doneTypingId, setDoneTypingId] = useState<QuestionId | null>(null);
 
-  const activePreviewQuestion =
+  const glowColors: [string, string, string] = isLight
+    ? ['#2563eb', '#60a5fa', '#818cf8']
+    : ['#3b82f6', '#38bdf8', '#818cf8'];
+
+  const activeQuestion =
     DEMO_QUESTIONS.find((q) => q.id === (activatingId ?? hoveredId ?? selectedId)) ??
     DEMO_QUESTIONS[0];
 
-  useEffect(() => {
-    if (!activatingId) return;
+  const activatingQuestion = activatingId
+    ? DEMO_QUESTIONS.find((q) => q.id === activatingId) ?? null
+    : null;
 
-    const target = DEMO_QUESTIONS.find((q) => q.id === activatingId)?.question ?? '';
-    if (reducedMotion) {
-      return;
-    }
+  const isDoneTyping = Boolean(activatingId) && (reducedMotion || doneTypingId === activatingId);
 
-    // Complete natural character-by-character typing inside ~1.35s, then focus Search button
-    const stepMs = Math.max(18, Math.floor(1320 / Math.max(1, target.length)));
-    let idx = 0;
-
-    const id = window.setInterval(() => {
-      idx += 1;
-      const done = idx >= target.length;
-      setTypingState({ id: activatingId, chars: idx, buttonLit: done });
-      if (done) {
-        window.clearInterval(id);
-      }
-    }, stepMs);
-
-    return () => {
-      window.clearInterval(id);
-    };
-  }, [activatingId, reducedMotion]);
-
-  const isDoneTyping =
-    Boolean(activatingId) &&
-    (reducedMotion || (typingState?.id === activatingId && typingState.buttonLit));
-
-  const typedText = activatingId
-    ? reducedMotion
-      ? activePreviewQuestion.question
-      : activePreviewQuestion.question.slice(
-          0,
-          typingState?.id === activatingId ? typingState.chars : 0
-        )
-    : '';
+  // Calculate typing speed so selected question types naturally in ~1.45s
+  const activatingTypingSpeed = activatingQuestion
+    ? Math.max(18, Math.round(1380 / Math.max(1, activatingQuestion.question.length)))
+    : 28;
 
   return (
     <section
       id="explore"
+      ref={sectionRef}
       aria-label="Interactive question selector"
-      className="relative overflow-x-clip bg-[var(--background)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
+      className="relative scroll-mt-24 overflow-x-clip bg-[var(--background)] px-[var(--page-gutter)] py-[var(--section-spacing)]"
     >
       {/* Subtle responsive blue atmospheric glow behind central search field */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/2 h-[440px] w-[760px] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full opacity-55 blur-3xl transition-transform duration-700"
+        className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[720px] max-w-full -translate-x-1/2 -translate-y-1/2 rounded-full opacity-45 blur-3xl transition-opacity duration-500"
         style={{
           background: hoveredId
-            ? 'radial-gradient(circle, var(--ambient-glow) 0%, transparent 70%)'
+            ? 'radial-gradient(circle, var(--ambient-glow) 0%, transparent 72%)'
             : 'radial-gradient(circle, var(--accent-soft) 0%, transparent 72%)',
-          transform: hoveredId ? 'translate(-50%, -50%) scale(1.08)' : 'translate(-50%, -50%) scale(1)',
         }}
       />
 
-      <div className="relative z-10 mx-auto max-w-[1440px]">
-        <div className="mx-auto max-w-3xl text-center">
+      <div className="relative z-10 mx-auto max-w-5xl">
+        {/* Heading Hierarchy */}
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.35 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto max-w-2xl text-center"
+        >
           <h2 className="font-display text-[length:var(--fs-heading)] font-normal leading-[1.06] tracking-[-0.03em] text-[var(--foreground)]">
             {QUESTION_SELECTOR_CONTENT.heading}
           </h2>
-          <p className="mt-5 mx-auto max-w-[60ch] font-body text-[length:var(--fs-body)] leading-[1.6] text-[var(--foreground-secondary)]">
+          <p className="mt-4 mx-auto max-w-[54ch] font-body text-[length:var(--fs-body)] leading-[1.6] text-[var(--foreground-secondary)]">
             {QUESTION_SELECTOR_CONTENT.subhead}
           </p>
-        </div>
-
-        {/* Central Frosted Search Bar Stage */}
-        <motion.div
-          animate={
-            activatingId && !reducedMotion
-              ? { scale: 1.01, y: 0, filter: 'blur(0px)' }
-              : { scale: 0.992, y: 0, filter: 'blur(0px)' }
-          }
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-          className="mx-auto mt-14 max-w-4xl"
-        >
-          <div
-            className={cn(
-              'glass-optical relative rounded-2xl p-4 sm:p-5 transition-all duration-500',
-              activatingId &&
-                'border-[var(--accent)] shadow-[0_0_0_1px_var(--accent),0_26px_70px_-22px_var(--ambient-glow)]'
-            )}
-          >
-            <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
-              <div
-                className={cn(
-                  'hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border transition-colors duration-300',
-                  activatingId
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-white'
-                    : 'border-[var(--glass-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
-                )}
-              >
-                <Search className="h-5 w-5" aria-hidden="true" />
-              </div>
-
-              <div className="min-w-0 flex-1">
-                <motion.div
-                  key={activatingId ?? 'idle'}
-                  initial={
-                    activatingId && !reducedMotion
-                      ? { opacity: 0.55, y: 8, scale: 0.97, filter: 'blur(4px)' }
-                      : false
-                  }
-                  animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                  transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
-                  className="flex items-center gap-1.5 font-body text-[17px] text-[var(--foreground)] sm:text-[20px]"
-                >
-                  <span className="truncate">
-                    {activatingId
-                      ? typedText
-                      : hoveredId
-                        ? activePreviewQuestion.question
-                        : QUESTION_SELECTOR_CONTENT.placeholder}
-                  </span>
-                  {activatingId && (
-                    <span
-                      aria-hidden="true"
-                      className="inline-block h-5 w-[2px] shrink-0 bg-[var(--accent)] animate-cursor-blink"
-                    />
-                  )}
-                </motion.div>
-                <p className="mt-1 font-body text-[14px] text-[var(--foreground-muted)] sm:text-[15px]">
-                  {activatingId
-                    ? isDoneTyping
-                      ? 'Query captured · Stepping into SearchEngine…'
-                      : QUESTION_SELECTOR_CONTENT.statusActivating
-                    : `${activePreviewQuestion.intent} · ${activePreviewQuestion.topic}`}
-                </p>
-              </div>
-
-              <button
-                type="button"
-                data-autoplay-exempt="true"
-                onClick={() => onSelectQuestion(hoveredId ?? selectedId)}
-                className={cn(
-                  'btn-primary-gloss inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-[var(--accent)] px-4 py-2.5 font-body text-[15px] font-medium text-white transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                  isDoneTyping
-                    ? 'scale-[1.04] shadow-[0_0_24px_4px_var(--ambient-glow)] brightness-110'
-                    : 'hover:brightness-110 active:scale-[0.97]'
-                )}
-              >
-                <Search className="h-4 w-4 sm:hidden" aria-hidden="true" />
-                <span>Search</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
         </motion.div>
 
-        {/* Staggered Magnetic Glass Suggestions */}
-        <div className="mx-auto mt-10 grid max-w-4xl grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5">
-          {DEMO_QUESTIONS.map((q, idx) => {
-            const isActivating = activatingId === q.id;
-            const isSelected = selectedId === q.id;
-            const someoneHovered = hoveredId !== null && hoveredId !== q.id;
-            const otherActivating = activatingId !== null && activatingId !== q.id;
-            const init = DIRECTIONAL_INITIALS[idx];
+        {/* Central Prominent Glass Search Field with BorderGlow */}
+        <motion.div
+          initial={reducedMotion ? false : { opacity: 0, y: 16 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
+          transition={{ duration: 0.6, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+          className="mx-auto mt-11 max-w-4xl sm:mt-13"
+        >
+          <BorderGlow
+            edgeSensitivity={30}
+            glowColor="217 91 60"
+            borderRadius={28}
+            glowRadius={40}
+            glowIntensity={1}
+            coneSpread={25}
+            animated={false}
+            colors={glowColors}
+          >
+            <div
+              className={cn(
+                'glass-optical relative rounded-[28px] px-4 py-4 sm:px-6 sm:py-5 transition-all duration-300',
+                activatingId &&
+                  'border-[var(--accent)]/70 shadow-[0_24px_64px_-22px_var(--ambient-glow)]'
+              )}
+            >
+              <div className="flex flex-wrap items-center gap-3 sm:flex-nowrap sm:gap-4">
+                <div
+                  className={cn(
+                    'hidden sm:flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-colors duration-300',
+                    activatingId
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-white shadow-[0_6px_20px_-6px_rgba(59,130,246,0.6)]'
+                      : 'border-[var(--glass-border)] bg-[var(--accent-soft)] text-[var(--accent)]'
+                  )}
+                >
+                  <Search className="h-5 w-5" aria-hidden="true" />
+                </div>
 
-            return (
-              <motion.button
-                key={q.id}
-                type="button"
-                data-question-id={q.id}
-                data-autoplay-exempt="true"
-                onClick={() => onSelectQuestion(q.id)}
-                onMouseEnter={() => setHoveredId(q.id)}
-                onMouseLeave={() => setHoveredId(null)}
-                initial={
-                  reducedMotion
-                    ? false
-                    : { opacity: 0, x: init.x, y: init.y, scale: init.scale }
-                }
-                whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{
-                  duration: 0.65,
-                  delay: idx * 0.08,
-                  ease: [0.22, 1, 0.36, 1],
-                }}
-                style={{
-                  transform:
-                    idx === 1
-                      ? 'translateY(12px)'
-                      : idx === 2
-                        ? 'translateY(-4px)'
-                        : undefined,
-                }}
-                className={cn(
-                  'glass-frosted group relative flex cursor-pointer items-center justify-between gap-4 rounded-2xl p-6 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                  (someoneHovered || otherActivating) && 'opacity-45',
-                  isActivating &&
-                    'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_18px_48px_-16px_var(--ambient-glow)]',
-                  !isActivating && isSelected && 'border-[var(--glass-highlight)]',
-                  'hover:opacity-100 hover:border-[var(--accent)] hover:-translate-y-1'
-                )}
-              >
-                <div className="flex items-start gap-3.5">
-                  <span className="mt-1 font-mono text-[14px] font-medium text-[var(--accent-amber)]">
-                    {q.number}.
-                  </span>
-                  <div className="min-w-0">
-                    <span className="block font-body text-[clamp(1.0625rem,1.4vw,1.25rem)] font-medium leading-[1.4] text-[var(--foreground)]">
-                      {q.question}
-                    </span>
-                    <span className="mt-1.5 inline-block font-body text-[14px] text-[var(--foreground-muted)] sm:text-[15px]">
-                      {q.topic}
-                    </span>
+                {/* Fixed minimum height prevents layout shifts during TextType entrance */}
+                <div className="min-w-0 flex-1 flex min-h-[2.1rem] items-center">
+                  <div className="w-full font-body text-[17px] leading-[1.35] text-[var(--foreground)] sm:text-[20px]">
+                    {activatingQuestion ? (
+                      <TextType
+                        key={`activate-${activatingQuestion.id}`}
+                        text={activatingQuestion.question}
+                        as="span"
+                        typingSpeed={activatingTypingSpeed}
+                        typeEffect="fade"
+                        cursorStyle="bar"
+                        cursorColor="var(--accent)"
+                        cursorGlide
+                        showCursor
+                        loop={false}
+                        startOnVisible={false}
+                        mistakes={0}
+                        onTypingComplete={() => setDoneTypingId(activatingQuestion.id)}
+                        className="text-[var(--foreground)] font-medium"
+                      />
+                    ) : hoveredId ? (
+                      <span className="block truncate text-[var(--foreground)] transition-opacity duration-200">
+                        {activeQuestion.question}
+                      </span>
+                    ) : (
+                      <TextType
+                        key="idle-prompt"
+                        text="Ask a question to follow it through SearchEngine…"
+                        as="span"
+                        typingSpeed={24}
+                        initialDelay={180}
+                        typeEffect="fade"
+                        cursorStyle="bar"
+                        cursorColor="var(--accent)"
+                        cursorGlide
+                        showCursor
+                        loop={false}
+                        startOnVisible
+                        mistakes={0}
+                        className="text-[var(--foreground-secondary)]"
+                      />
+                    )}
                   </div>
                 </div>
 
-                <span
-                  aria-hidden="true"
+                <SpecularButton
+                  type="button"
+                  dataAutoplayExempt
+                  onClick={() => onSelectQuestion(hoveredId ?? selectedId)}
+                  size="custom"
+                  radius={18}
+                  tint="#ffffff"
+                  tintOpacity={0.04}
+                  textColor="#f5f5f5"
+                  lineColor="#ffffff"
+                  baseColor={isLight ? '#93c5fd' : '#525252'}
+                  intensity={1}
+                  idleIntensity={0.35}
+                  shineSize={10}
+                  shineFade={34}
+                  thickness={1.2}
+                  glow={isLight ? 0.65 : 1}
+                  followMouse
+                  proximity={250}
                   className={cn(
-                    'flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] transition-all duration-300',
-                    'opacity-65 group-hover:translate-x-1 group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-white group-hover:opacity-100'
+                    'btn-primary-gloss shrink-0 bg-[var(--accent)] px-5 py-2.5 font-body text-[15px] font-medium text-white sm:px-6 sm:py-3',
+                    isDoneTyping
+                      ? 'scale-[1.03] shadow-[0_0_24px_2px_var(--ambient-glow)] brightness-110'
+                      : 'hover:brightness-110 active:scale-[0.98]'
                   )}
+                  contentClassName="gap-2"
                 >
-                  <ArrowRight className="h-4 w-4" />
-                </span>
-              </motion.button>
+                  <Search className="h-4 w-4 sm:hidden" aria-hidden="true" />
+                  <span>Search</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </SpecularButton>
+              </div>
+            </div>
+          </BorderGlow>
+        </motion.div>
+
+        {/* Balanced 2-Column Suggestion Grid (Desktop) / Single Column (Mobile) */}
+        <div className="mx-auto mt-6 grid max-w-4xl grid-cols-1 gap-4 sm:mt-8 sm:grid-cols-2 sm:gap-5">
+          {DEMO_QUESTIONS.map((q, idx) => {
+            const isActivating = activatingId === q.id;
+            const isSelected = selectedId === q.id;
+            const dimmed =
+              (hoveredId !== null && hoveredId !== q.id) ||
+              (activatingId !== null && activatingId !== q.id);
+
+            return (
+              <motion.div
+                key={q.id}
+                initial={reducedMotion ? false : { opacity: 0, y: 18 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: 0.2 }}
+                transition={{
+                  duration: 0.55,
+                  delay: idx * 0.06,
+                  ease: [0.22, 1, 0.36, 1],
+                }}
+                className={cn(
+                  'h-full transition-opacity duration-300',
+                  dimmed && 'opacity-55'
+                )}
+              >
+                <BorderGlow
+                  edgeSensitivity={30}
+                  glowColor="217 91 60"
+                  borderRadius={24}
+                  glowRadius={40}
+                  glowIntensity={0.95}
+                  coneSpread={25}
+                  animated={false}
+                  colors={glowColors}
+                  className="h-full"
+                >
+                  <button
+                    type="button"
+                    data-question-id={q.id}
+                    data-autoplay-exempt="true"
+                    onClick={() => onSelectQuestion(q.id)}
+                    onMouseEnter={() => setHoveredId(q.id)}
+                    onMouseLeave={() => setHoveredId(null)}
+                    className={cn(
+                      'glass-frosted group relative flex h-full w-full cursor-pointer items-center justify-between gap-4 rounded-[24px] p-6 text-left transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] sm:p-7',
+                      isActivating &&
+                        'border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_18px_48px_-16px_var(--ambient-glow)]',
+                      !isActivating && isSelected && 'border-[var(--glass-highlight)]',
+                      'hover:-translate-y-0.5 hover:border-[var(--accent)]/60'
+                    )}
+                  >
+                    <div className="flex items-start gap-4 min-w-0">
+                      <span className="mt-1 shrink-0 font-mono text-[14px] font-medium text-[var(--accent)]">
+                        {q.number}
+                      </span>
+                      <span className="block min-h-[2.8em] font-body text-[clamp(1.0625rem,1.35vw,1.2rem)] font-medium leading-[1.4] text-[var(--foreground)]">
+                        <TextType
+                          text={q.question}
+                          as="span"
+                          typingSpeed={10}
+                          initialDelay={80 + idx * 70}
+                          typeEffect="fade"
+                          showCursor={false}
+                          loop={false}
+                          startOnVisible
+                          mistakes={0}
+                        />
+                      </span>
+                    </div>
+
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--glass-border)] text-[var(--foreground-secondary)] transition-all duration-300',
+                        'group-hover:translate-x-1 group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-white'
+                      )}
+                    >
+                      <ArrowRight className="h-4 w-4" />
+                    </span>
+                  </button>
+                </BorderGlow>
+              </motion.div>
             );
           })}
         </div>

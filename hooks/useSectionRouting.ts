@@ -25,7 +25,7 @@ const HASH_ALIASES: Record<string, SectionId> = {
   usecases: 'where-it-fits',
 };
 
-const NAV_OFFSET_PX = 86;
+const NAV_OFFSET_PX = 96;
 
 export function normalizeSectionId(rawHash: string | null | undefined): SectionId | null {
   if (!rawHash) return null;
@@ -247,14 +247,24 @@ export function useSectionRouting({
     window.addEventListener('hashchange', onHashChange);
 
     let resizeTimer: number | null = null;
+    let lastBodyHeight = document.body.scrollHeight;
+    let lastBodyWidth = document.body.clientWidth;
     const ro =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
+            const nextH = document.body.scrollHeight;
+            const nextW = document.body.clientWidth;
+            // Ignore sub-pixel/trivial layout noise so ScrollTrigger.refresh() never interrupts active scrolling
+            if (Math.abs(nextH - lastBodyHeight) < 24 && Math.abs(nextW - lastBodyWidth) < 4) {
+              return;
+            }
+            lastBodyHeight = nextH;
+            lastBodyWidth = nextW;
             if (resizeTimer) window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(() => {
               stModule?.refresh();
               onRefresh();
-            }, 140);
+            }, 220);
           })
         : null;
     ro?.observe(document.body);

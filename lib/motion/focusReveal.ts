@@ -37,13 +37,8 @@ export async function setupFocusRevealSection(
       if (targets.length === 0) return;
 
       const blurPx = item.blur ?? 5;
-      gsap.set(targets, {
-        opacity: 0,
-        x: item.x ?? 0,
-        y: item.y ?? 20,
-        scale: item.scale ?? 0.96,
-        filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
-      });
+      const alreadyInView =
+        targets[0].getBoundingClientRect().top < window.innerHeight * 0.96;
 
       const play = () => {
         gsap.to(targets, {
@@ -52,7 +47,7 @@ export async function setupFocusRevealSection(
           y: 0,
           scale: 1,
           filter: 'blur(0px)',
-          duration: item.duration ?? 0.78,
+          duration: item.duration ?? 0.72,
           delay: item.delay ?? 0,
           stagger: item.stagger ?? 0.08,
           ease: 'power3.out',
@@ -61,14 +56,34 @@ export async function setupFocusRevealSection(
         });
       };
 
+      if (alreadyInView) {
+        gsap.set(targets, { opacity: 1, x: 0, y: 0, scale: 1, filter: 'none' });
+        return;
+      }
+
+      gsap.set(targets, {
+        opacity: 0,
+        x: item.x ?? 0,
+        y: item.y ?? 20,
+        scale: item.scale ?? 0.96,
+        filter: blurPx > 0 ? `blur(${blurPx}px)` : 'none',
+      });
+
       ScrollTrigger.create({
         trigger: targets[0],
         endTrigger: targets[targets.length - 1],
-        start: 'top 92%',
-        end: 'bottom 8%',
+        start: 'top 95%',
+        end: 'bottom 5%',
         once: true,
+        refreshPriority: 0,
         onEnter: play,
         onEnterBack: play,
+        onRefresh: () => {
+          // Safety net: if a pin-spacer refresh puts this element above or inside viewport, never leave it blank
+          if (targets[0].getBoundingClientRect().top < window.innerHeight * 0.96) {
+            play();
+          }
+        },
       });
     });
 

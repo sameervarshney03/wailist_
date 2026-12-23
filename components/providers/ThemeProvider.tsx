@@ -26,7 +26,7 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function readPreference(): ThemePreference {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'system';
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw === 'dark' || raw === 'light' || raw === 'system') {
@@ -35,7 +35,8 @@ function readPreference(): ThemePreference {
   } catch {
     // Ignore storage errors
   }
-  return 'dark';
+  // Respect system preference on first visit until the user explicitly toggles
+  return 'system';
 }
 
 function resolveSystemTheme(): ResolvedTheme {

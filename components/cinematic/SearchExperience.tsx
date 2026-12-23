@@ -22,7 +22,27 @@ import { useViewportCapabilities } from '@/hooks/useViewportCapabilities';
 import type { PlaybackMode } from '@/hooks/useDemoPlayback';
 import { ExperienceProgress } from './ExperienceProgress';
 import { PlaybackControls } from './PlaybackControls';
+import { BorderGlow } from '@/components/ui/BorderGlow';
+import { SpecularButton } from '@/components/ui/SpecularButton';
+import { useTheme } from '@/components/providers/ThemeProvider';
 import { cn } from '@/lib/utils';
+
+function splitQuestionByKeywords(question: string, keywords: string[]): Array<{ text: string; isKeyword: boolean }> {
+  if (!keywords.length) return [{ text: question, isKeyword: false }];
+  const escaped = keywords
+    .filter(Boolean)
+    .sort((a, b) => b.length - a.length)
+    .map((k) => k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (!escaped.length) return [{ text: question, isKeyword: false }];
+  const regex = new RegExp(`(${escaped.join('|')})`, 'gi');
+  return question
+    .split(regex)
+    .filter(Boolean)
+    .map((part) => ({
+      text: part,
+      isKeyword: keywords.some((k) => k.toLowerCase() === part.toLowerCase()),
+    }));
+}
 
 interface SearchExperienceProps {
   question: SearchDemoQuestion;
@@ -70,26 +90,61 @@ export function SearchExperience({
   onJoinWaitlist,
 }: SearchExperienceProps) {
   const reducedMotion = useReducedMotion();
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
   const { canPinHeight } = useViewportCapabilities();
   const usePinnedDesktop = canPinHeight && !reducedMotion;
+
+  const glowColors: [string, string, string] = isLight
+    ? ['#2563eb', '#60a5fa', '#818cf8']
+    : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   const stageRef = useRef<HTMLDivElement>(null);
   const queryRef = useRef<HTMLSpanElement>(null);
   const sourceCardRef = useRef<HTMLDivElement>(null);
+  const pipelineBarRef = useRef<HTMLDivElement>(null);
+  const pipelinePctRef = useRef<HTMLSpanElement>(null);
 
-  const [progress, setProgress] = useState(0);
+  const [answerChars, setAnswerChars] = useState(0);
   const [stageIndex, setStageIndex] = useState(0);
   const [stageVisible, setStageVisible] = useState(false);
+  const lastAnswerCharsRef = useRef(-1);
   const [citationChoice, setCitationChoice] = useState<{
     questionId: SearchDemoQuestion['id'];
     citationId: number;
   }>({ questionId: question.id, citationId: 1 });
+  const [hoveredCitation, setHoveredCitation] = useState<{
+    questionId: SearchDemoQuestion['id'];
+    citationId: number;
+  } | null>(null);
+  const [sourcePulse, setSourcePulse] = useState(false);
+  const sourcePulseTimerRef = useRef<number | null>(null);
 
-  const selectedCitation =
+  const lockedCitation =
     citationChoice.questionId === question.id ? citationChoice.citationId : 1;
+  const selectedCitation =
+    hoveredCitation?.questionId === question.id ? hoveredCitation.citationId : lockedCitation;
   const lastStageRef = useRef(-1);
   const modeRef = useRef<PlaybackMode>(mode);
   const questionRef = useRef(question.question);
+
+  const questionParts = useMemo(
+    () => splitQuestionByKeywords(question.question, question.keywords),
+    [question.question, question.keywords]
+  );
+
+  const handleActivateCitation = (citationId: number) => {
+    setCitationChoice({ questionId: question.id, citationId });
+    setSourcePulse(true);
+    if (sourcePulseTimerRef.current) window.clearTimeout(sourcePulseTimerRef.current);
+    sourcePulseTimerRef.current = window.setTimeout(() => setSourcePulse(false), 750);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (sourcePulseTimerRef.current) window.clearTimeout(sourcePulseTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     modeRef.current = mode;
@@ -249,55 +304,76 @@ export function SearchExperience({
             0.105
           );
 
-        // SCENE 02 — UNDERSTAND (0.13 -> 0.30): Query pill settles & keywords float out into chips
+        // SCENE 02 — UNDERSTAND (0.14 -> 0.305): GPU-friendly directional wipe (no blur/CSS-var tween stalls)
+        const understandConnectors = gsap.utils.toArray<SVGGeometryElement>('.understand-connector');
+        understandConnectors.forEach((path) => {
+          const len = typeof path.getTotalLength === 'function' ? path.getTotalLength() : 260;
+          gsap.set(path, { strokeDasharray: len, strokeDashoffset: len });
+        });
+
         tl.fromTo(
           '.stage-layer-1',
-          { opacity: 0, y: 20, scale: 0.96, filter: 'blur(6px)' },
-          { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.055, ease: 'power3.out' },
-          0.13
+          { opacity: 0, y: 14 },
+          { opacity: 1, y: 0, duration: 0.028, ease: 'power2.out' },
+          0.132
         )
+          // 1. Subtle blue sweep left-to-right across the selected question
           .fromTo(
-            '.stage2-prompt-pill',
-            { y: -18, scale: 0.96 },
-            { y: 0, scale: 1, duration: 0.055, ease: 'power3.out' },
-            0.135
+            '.understand-sweep',
+            { scaleX: 0, opacity: 0.9 },
+            { scaleX: 1, opacity: 0.32, duration: 0.044, ease: 'power2.inOut' },
+            0.142
           )
+          // 2. Progressively illuminate meaningful keywords inline (numeric RGBA — safe for GSAP scrub)
           .fromTo(
-            '.stage2-card-left',
-            { x: -34, opacity: 0, filter: 'blur(4px)' },
-            { x: 0, opacity: 1, filter: 'blur(0px)', duration: 0.06, ease: 'power3.out' },
-            0.155
-          )
-          .fromTo(
-            '.stage2-card-center',
-            { y: 20, scale: 0.96, opacity: 0 },
-            { y: 0, scale: 1, opacity: 1, duration: 0.055, ease: 'power3.out' },
+            '.understand-inline-kw',
+            { backgroundColor: 'rgba(59, 130, 246, 0)', boxShadow: 'inset 0 0 0 1px rgba(59, 130, 246, 0)' },
+            {
+              backgroundColor: 'rgba(59, 130, 246, 0.22)',
+              boxShadow: 'inset 0 0 0 1px rgba(59, 130, 246, 0.45)',
+              stagger: 0.01,
+              duration: 0.022,
+              ease: 'power2.out',
+            },
             0.15
           )
-          .fromTo(
-            '.stage2-card-right',
-            { x: 34, opacity: 0, filter: 'blur(4px)' },
-            { x: 0, opacity: 1, filter: 'blur(0px)', duration: 0.06, ease: 'power3.out' },
-            0.165
+          // 3. Draw SVG connecting lines from question downward
+          .to(
+            '.understand-connector',
+            { strokeDashoffset: 0, stagger: 0.008, duration: 0.032, ease: 'power2.inOut' },
+            0.168
           )
+          // 4. Left-to-right masked wipe revealing the three Understand panels (staggered)
+          .fromTo(
+            '.stage2-panel-wipe',
+            { clipPath: 'inset(0% 100% 0% 0%)', opacity: 0.3 },
+            {
+              clipPath: 'inset(0% 0% 0% 0%)',
+              opacity: 1,
+              stagger: 0.014,
+              duration: 0.042,
+              ease: 'power2.inOut',
+            },
+            0.184
+          )
+          // 5. Progressive reveal of keyword chips and related concepts
           .fromTo(
             '.stage2-kw-chip',
-            { y: -24, scale: 0.86, opacity: 0, filter: 'blur(4px)' },
-            {
-              y: (i: number) => (i % 2 === 0 ? -2 : 2),
-              scale: 1,
-              opacity: 1,
-              filter: 'blur(0px)',
-              stagger: 0.015,
-              duration: 0.055,
-              ease: 'power3.out',
-            },
-            0.175
+            { opacity: 0, x: -6 },
+            { opacity: 1, x: 0, stagger: 0.01, duration: 0.024, ease: 'power2.out' },
+            0.21
           )
+          .fromTo(
+            '.stage2-concept-item',
+            { opacity: 0, x: -8 },
+            { opacity: 1, x: 0, stagger: 0.01, duration: 0.024, ease: 'power2.out' },
+            0.22
+          )
+          // Hold completed composition briefly, then transition smoothly out (no blur raster choke!)
           .to(
             '.stage-layer-1',
-            { opacity: 0, y: -18, scale: 0.96, filter: 'blur(5px)', duration: 0.055, ease: 'power2.inOut' },
-            0.27
+            { opacity: 0, y: -14, scale: 0.98, duration: 0.036, ease: 'power2.inOut' },
+            0.274
           );
 
         // SCENE 03 — DISCOVER (0.29 -> 0.47): Search results emerge from alternating left & right directions
@@ -458,13 +534,29 @@ export function SearchExperience({
           },
           onUpdate: (self) => {
             const p = self.progress;
-            setProgress(p);
+
+            // Update progress visuals directly on DOM refs (zero React re-renders per scroll pixel!)
+            if (pipelineBarRef.current) {
+              const fill = Math.min(1, Math.max(0.04, p));
+              pipelineBarRef.current.style.transform = `scaleY(${fill.toFixed(4)})`;
+            }
+            if (pipelinePctRef.current) {
+              pipelinePctRef.current.textContent = `${Math.round(p * 100)}%`;
+            }
 
             if (queryRef.current) {
               const qText = questionRef.current;
               const typeRatio = Math.min(Math.max(p / 0.09, 0), 1);
               const chars = Math.max(1, Math.round(qText.length * typeRatio));
               queryRef.current.textContent = qText.slice(0, chars);
+            }
+
+            // Only update React state for streamed answer characters while inside Stage 06
+            const nextRatio = Math.min(Math.max((p - 0.84) / 0.09, 0), 1);
+            const nextChars = nextRatio <= 0 ? 0 : nextRatio >= 1 ? 9999 : Math.round(nextRatio * 1000);
+            if (nextChars !== lastAnswerCharsRef.current) {
+              lastAnswerCharsRef.current = nextChars;
+              setAnswerChars(nextRatio);
             }
 
             const nextIdx = getStageIndex(p);
@@ -517,9 +609,7 @@ export function SearchExperience({
     }
   };
 
-  const answerRevealRatio = usePinnedDesktop
-    ? Math.min(Math.max((progress - 0.84) / 0.09, 0), 1)
-    : 1;
+  const answerRevealRatio = usePinnedDesktop ? answerChars : 1;
 
   const visibleCharBudget = Math.round(answerTotalLength * answerRevealRatio);
   const currentStageMeta = STAGE_LABELS[stageIndex] ?? STAGE_LABELS[0];
@@ -555,7 +645,7 @@ export function SearchExperience({
             <ExperienceProgress
               variant="mobile"
               activeStageIndex={stageIndex}
-              progress={progress}
+              progress={0}
               onJumpToStage={(idx) => {
                 setStageIndex(idx);
                 const el = document.getElementById(`mobile-stage-${idx}`);
@@ -642,54 +732,106 @@ export function SearchExperience({
             <p className="font-body text-[length:var(--fs-small)] font-medium text-[var(--accent)]">
               Step 06 · Respond with sources
             </p>
-            <p className="mt-3 font-body text-[length:var(--fs-body)] leading-[1.68] text-[var(--foreground)]">
-              {question.answerSegments.map((seg, i) => (
-                <React.Fragment key={i}>
-                  {seg.text}
-                  {seg.citationId && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCitationChoice({ questionId: question.id, citationId: seg.citationId! })
-                      }
-                      className={cn(
-                        'mx-1 inline-flex cursor-pointer rounded px-2 py-0.5 font-mono text-[14px]',
-                        selectedCitation === seg.citationId
-                          ? 'bg-[var(--accent)] text-white'
-                          : 'bg-[var(--accent-soft)] text-[var(--accent)]'
-                      )}
-                    >
-                      [{seg.citationId}]
-                    </button>
-                  )}
-                </React.Fragment>
-              ))}
+            <p className="mt-3 font-body text-[length:var(--fs-body)] leading-[1.7] text-[var(--foreground)]">
+              {question.answerSegments.map((seg, i) => {
+                const trimmed = seg.text.replace(/\s+$/, '');
+                const hasTrailingSpace = trimmed.length < seg.text.length;
+                return (
+                  <React.Fragment key={i}>
+                    <span>{trimmed}</span>
+                    {seg.citationId && (
+                      <button
+                        type="button"
+                        onClick={() => handleActivateCitation(seg.citationId!)}
+                        onMouseEnter={() =>
+                          setHoveredCitation({ questionId: question.id, citationId: seg.citationId! })
+                        }
+                        onMouseLeave={() => setHoveredCitation(null)}
+                        onFocus={() =>
+                          setHoveredCitation({ questionId: question.id, citationId: seg.citationId! })
+                        }
+                        onBlur={() => setHoveredCitation(null)}
+                        aria-label={`Inspect source ${seg.citationId}: ${question.rankedPassages.find((p) => p.citationId === seg.citationId)?.sourceTitle ?? ''}`}
+                        className={cn(
+                          'ml-1 inline-flex cursor-pointer items-center rounded px-1.5 py-0.5 align-baseline font-mono text-[13px] font-medium transition-colors',
+                          selectedCitation === seg.citationId
+                            ? 'bg-[var(--accent)] text-white'
+                            : 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'
+                        )}
+                      >
+                        [{seg.citationId}]
+                      </button>
+                    )}
+                    {hasTrailingSpace && ' '}
+                  </React.Fragment>
+                );
+              })}
             </p>
 
-            <blockquote className="mt-4 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-4 font-body text-[15px] text-[var(--foreground-secondary)]">
+            <blockquote
+              className={cn(
+                'mt-4 rounded-2xl border bg-[var(--glass-subtle)] p-4 font-body text-[15px] text-[var(--foreground-secondary)] transition-all duration-300',
+                sourcePulse
+                  ? 'border-[var(--accent)] shadow-[0_0_0_2px_var(--accent-soft)]'
+                  : 'border-[var(--glass-border)]'
+              )}
+            >
               <strong className="block font-medium text-[var(--foreground)]">
                 Source [{highlightedPassage.citationId}]: {highlightedPassage.sourceTitle}
               </strong>
-              &ldquo;{highlightedPassage.excerpt}&rdquo;
+              <span className="mt-0.5 block font-mono text-[13px] text-[var(--accent)]">
+                {highlightedPassage.domain}
+              </span>
+              <span className="mt-2 block">&ldquo;{highlightedPassage.excerpt}&rdquo;</span>
             </blockquote>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <button
+              <SpecularButton
                 type="button"
                 onClick={onExploreAnother}
-                className="btn-secondary-glass glass-frosted inline-flex cursor-pointer items-center gap-2 rounded-full px-5 py-2.5 font-body text-[16px] text-[var(--foreground)]"
+                size="md"
+                radius={999}
+                tint={isLight ? '#3b82f6' : '#ffffff'}
+                tintOpacity={0.04}
+                textColor={isLight ? '#0d1322' : '#f5f5f5'}
+                lineColor={isLight ? '#2563eb' : '#ffffff'}
+                baseColor={isLight ? '#93b0ea' : '#525252'}
+                intensity={1}
+                idleIntensity={0.35}
+                shineSize={10}
+                shineFade={34}
+                thickness={1.2}
+                glow={isLight ? 0.45 : 0.85}
+                followMouse
+                proximity={250}
+                className="btn-secondary-glass glass-frosted font-body text-[15px] font-medium text-[var(--foreground)]"
               >
                 <ArrowUp className="h-4 w-4" />
                 <span>Explore another question</span>
-              </button>
-              <button
+              </SpecularButton>
+              <SpecularButton
                 type="button"
                 onClick={onJoinWaitlist}
-                className="btn-primary-gloss inline-flex cursor-pointer items-center gap-2 rounded-full bg-[var(--accent)] px-6 py-2.5 font-body text-[16px] font-medium text-white"
+                size="md"
+                radius={999}
+                tint="#ffffff"
+                tintOpacity={0.04}
+                textColor="#f5f5f5"
+                lineColor="#ffffff"
+                baseColor={isLight ? '#93c5fd' : '#525252'}
+                intensity={1}
+                idleIntensity={0.35}
+                shineSize={10}
+                shineFade={34}
+                thickness={1.2}
+                glow={isLight ? 0.65 : 1}
+                followMouse
+                proximity={250}
+                className="btn-primary-gloss bg-[var(--accent)] font-body text-[15px] font-medium text-white"
               >
                 <span>Join the Waitlist</span>
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </SpecularButton>
             </div>
           </div>
         </div>
@@ -703,7 +845,7 @@ export function SearchExperience({
       id="how-it-works"
       ref={trackRef}
       aria-label="SearchEngine interactive six-stage product demonstration"
-      className="relative h-[460svh] bg-[var(--background)]"
+      className="relative h-[380svh] bg-[var(--background)]"
     >
       {/* Ambient backdrop glow inside pinned track */}
       <div
@@ -818,84 +960,147 @@ export function SearchExperience({
                   </h3>
                 </div>
 
-                <div className="stage2-prompt-pill glass-frosted mx-auto max-w-xl rounded-2xl px-5 py-3 text-center">
-                  <span className="font-body text-[17px] xl:text-[19px] font-medium text-[var(--foreground)]">
-                    &ldquo;{question.question}&rdquo;
+                {/* Selected question with clean left-to-right blue highlight wipe & inline keyword highlights */}
+                <div className="stage2-prompt-pill glass-frosted relative mx-auto max-w-2xl overflow-hidden rounded-2xl px-6 py-3.5 text-center">
+                  <span
+                    aria-hidden="true"
+                    className="understand-sweep pointer-events-none absolute inset-0 origin-left bg-gradient-to-r from-[var(--accent)]/12 via-[var(--accent)]/18 to-transparent"
+                  />
+                  <span className="relative z-10 font-body text-[17px] xl:text-[19px] font-medium leading-[1.45] text-[var(--foreground)]">
+                    &ldquo;
+                    {questionParts.map((part, idx) =>
+                      part.isKeyword ? (
+                        <span
+                          key={idx}
+                          className="understand-inline-kw rounded-md px-1 py-0.5 font-medium"
+                        >
+                          {part.text}
+                        </span>
+                      ) : (
+                        <React.Fragment key={idx}>{part.text}</React.Fragment>
+                      )
+                    )}
+                    &rdquo;
                   </span>
                 </div>
 
                 <svg
-                  viewBox="0 0 600 40"
-                  className="mx-auto h-8 w-full max-w-2xl"
+                  viewBox="0 0 600 44"
+                  className="mx-auto h-9 w-full max-w-2xl"
                   aria-hidden="true"
                 >
                   <path
-                    className="film-trail-path"
-                    d="M 300 0 C 300 20, 110 18, 110 40"
+                    className="understand-connector"
+                    d="M 300 0 C 300 22, 100 20, 100 44"
                     fill="none"
                     stroke="var(--accent)"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
                   />
                   <path
-                    className="film-trail-path"
-                    d="M 300 0 L 300 40"
+                    className="understand-connector"
+                    d="M 300 0 L 300 44"
                     fill="none"
                     stroke="var(--connection-line)"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
                   />
                   <path
-                    className="film-trail-path"
-                    d="M 300 0 C 300 20, 490 18, 490 40"
+                    className="understand-connector"
+                    d="M 300 0 C 300 22, 500 20, 500 44"
                     fill="none"
                     stroke="var(--accent)"
-                    strokeWidth="1.5"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
                   />
                 </svg>
 
                 <div className="grid grid-cols-3 gap-4">
-                  <div className="stage2-card-left glass-frosted rounded-2xl p-4 xl:p-5">
-                    <span className="font-body text-[14px] font-medium text-[var(--accent-amber)]">
-                      Detected intent
-                    </span>
-                    <p className="mt-1.5 font-body text-[16px] xl:text-[17px] font-medium leading-[1.35] text-[var(--foreground)]">
-                      {question.intent}
-                    </p>
-                    <p className="mt-1.5 font-mono text-[14px] text-[var(--foreground-secondary)]">
-                      {question.topic}
-                    </p>
-                  </div>
-
-                  <div className="stage2-card-center glass-frosted rounded-2xl p-4 xl:p-5">
-                    <span className="font-body text-[14px] font-medium text-[var(--accent-ice)]">
-                      Core keywords
-                    </span>
-                    <div className="mt-2.5 flex flex-wrap gap-2">
-                      {question.keywords.map((kw) => (
-                        <span
-                          key={kw}
-                          className="stage2-kw-chip glass-subtle rounded-lg border border-[var(--glass-highlight)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[14px] text-[var(--foreground)] shadow-sm"
-                        >
-                          {kw}
+                  <div className="stage2-panel-wipe">
+                    <BorderGlow
+                      edgeSensitivity={30}
+                      glowColor="217 91 60"
+                      borderRadius={20}
+                      glowRadius={40}
+                      glowIntensity={0.85}
+                      coneSpread={25}
+                      animated={false}
+                      colors={glowColors}
+                      className="h-full"
+                    >
+                      <div className="glass-frosted h-full rounded-[20px] p-4 xl:p-5">
+                        <span className="font-body text-[14px] font-medium text-[var(--accent)]">
+                          Detected intent
                         </span>
-                      ))}
-                    </div>
+                        <p className="mt-1.5 font-body text-[16px] xl:text-[17px] font-medium leading-[1.35] text-[var(--foreground)]">
+                          {question.intent}
+                        </p>
+                        <p className="mt-2 font-mono text-[13px] text-[var(--foreground-secondary)]">
+                          {question.topic}
+                        </p>
+                      </div>
+                    </BorderGlow>
                   </div>
 
-                  <div className="stage2-card-right glass-frosted rounded-2xl p-4 xl:p-5">
-                    <span className="font-body text-[14px] font-medium text-[var(--accent)]">
-                      Related concepts
-                    </span>
-                    <ul className="mt-2 space-y-1.5">
-                      {question.concepts.slice(0, 3).map((concept) => (
-                        <li
-                          key={concept}
-                          className="flex items-start gap-2 font-body text-[14.5px] leading-[1.35] text-[var(--foreground-secondary)]"
-                        >
-                          <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
-                          <span>{concept}</span>
-                        </li>
-                      ))}
-                    </ul>
+                  <div className="stage2-panel-wipe">
+                    <BorderGlow
+                      edgeSensitivity={30}
+                      glowColor="217 91 60"
+                      borderRadius={20}
+                      glowRadius={40}
+                      glowIntensity={0.85}
+                      coneSpread={25}
+                      animated={false}
+                      colors={glowColors}
+                      className="h-full"
+                    >
+                      <div className="glass-frosted h-full rounded-[20px] p-4 xl:p-5">
+                        <span className="font-body text-[14px] font-medium text-[var(--accent-ice)]">
+                          Core keywords
+                        </span>
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {question.keywords.map((kw) => (
+                            <span
+                              key={kw}
+                              className="stage2-kw-chip glass-subtle rounded-lg border border-[var(--glass-highlight)] bg-[var(--accent-soft)] px-2.5 py-1 font-mono text-[13.5px] text-[var(--foreground)]"
+                            >
+                              {kw}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    </BorderGlow>
+                  </div>
+
+                  <div className="stage2-panel-wipe">
+                    <BorderGlow
+                      edgeSensitivity={30}
+                      glowColor="217 91 60"
+                      borderRadius={20}
+                      glowRadius={40}
+                      glowIntensity={0.85}
+                      coneSpread={25}
+                      animated={false}
+                      colors={glowColors}
+                      className="h-full"
+                    >
+                      <div className="glass-frosted h-full rounded-[20px] p-4 xl:p-5">
+                        <span className="font-body text-[14px] font-medium text-[var(--accent)]">
+                          Related concepts
+                        </span>
+                        <ul className="mt-2 space-y-1.5">
+                          {question.concepts.slice(0, 3).map((concept) => (
+                            <li
+                              key={concept}
+                              className="stage2-concept-item flex items-start gap-2 font-body text-[14.5px] leading-[1.35] text-[var(--foreground-secondary)]"
+                            >
+                              <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent)]" />
+                              <span>{concept}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </BorderGlow>
                   </div>
                 </div>
               </div>
@@ -970,9 +1175,20 @@ export function SearchExperience({
 
                 <div className="space-y-2 xl:space-y-3" style={{ perspective: '900px' }}>
                   {question.candidatePages.slice(0, 3).map((page) => (
-                    <div
+                    <BorderGlow
                       key={page.id}
-                      className="stage4-doc-card glass-frosted rounded-2xl border border-[var(--border)] bg-[var(--surface)]/75 p-3 xl:p-4"
+                      edgeSensitivity={30}
+                      glowColor="217 91 60"
+                      borderRadius={16}
+                      glowRadius={36}
+                      glowIntensity={0.8}
+                      coneSpread={25}
+                      animated={false}
+                      colors={glowColors}
+                      className="stage4-doc-card"
+                    >
+                    <div
+                      className="glass-frosted rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/75 p-3 xl:p-4"
                     >
                       <div className="mb-1.5 flex items-center justify-between gap-2">
                         <span className="inline-flex items-center gap-2 font-mono text-[14px] text-[var(--foreground-secondary)]">
@@ -1024,6 +1240,7 @@ export function SearchExperience({
                           ))}
                       </div>
                     </div>
+                    </BorderGlow>
                   ))}
                 </div>
               </div>
@@ -1045,9 +1262,20 @@ export function SearchExperience({
 
                 <div className="space-y-2 xl:space-y-3.5">
                   {question.rankedPassages.map((item) => (
-                    <div
+                    <BorderGlow
                       key={item.citationId}
-                      className="stage5-rank-card glass-frosted rounded-2xl p-3.5 xl:p-5"
+                      edgeSensitivity={30}
+                      glowColor="217 91 60"
+                      borderRadius={16}
+                      glowRadius={36}
+                      glowIntensity={0.85}
+                      coneSpread={25}
+                      animated={false}
+                      colors={glowColors}
+                      className="stage5-rank-card"
+                    >
+                    <div
+                      className="glass-frosted rounded-[16px] p-3.5 xl:p-5"
                     >
                       <div className="flex items-center justify-between gap-4">
                         <div className="flex items-start gap-3.5 min-w-0">
@@ -1090,6 +1318,7 @@ export function SearchExperience({
                         </div>
                       </div>
                     </div>
+                    </BorderGlow>
                   ))}
                 </div>
               </div>
@@ -1118,12 +1347,15 @@ export function SearchExperience({
                         key={p.citationId}
                         type="button"
                         data-autoplay-exempt="true"
-                        onClick={() =>
-                          setCitationChoice({
-                            questionId: question.id,
-                            citationId: p.citationId,
-                          })
+                        onClick={() => handleActivateCitation(p.citationId)}
+                        onMouseEnter={() =>
+                          setHoveredCitation({ questionId: question.id, citationId: p.citationId })
                         }
+                        onMouseLeave={() => setHoveredCitation(null)}
+                        onFocus={() =>
+                          setHoveredCitation({ questionId: question.id, citationId: p.citationId })
+                        }
+                        onBlur={() => setHoveredCitation(null)}
                         className={cn(
                           'stage6-converge-pill inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 font-mono text-[13px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                           isSelected
@@ -1139,119 +1371,196 @@ export function SearchExperience({
                 </div>
 
                 <div className="grid grid-cols-12 gap-4 xl:gap-5">
-                  <div className="stage6-answer-panel glass-optical col-span-7 flex flex-col justify-between rounded-3xl p-4 xl:p-6">
-                    <div>
-                      <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
-                        <span className="inline-flex items-center gap-2 font-body text-[14px] xl:text-[15px] font-medium text-[var(--foreground)]">
-                          <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                          <span>Grounded synthesis</span>
-                        </span>
-                        <span className="inline-flex items-center gap-1.5 font-body text-[13.5px] xl:text-[14px] text-[var(--success)]">
-                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          <span>{question.rankedPassages.length} cited sources</span>
-                        </span>
-                      </div>
-
-                      <div className="min-h-[82px] xl:min-h-[112px] font-body text-[15px] leading-[1.52] xl:text-[17px] xl:leading-[1.58] text-[var(--foreground)]">
-                        {answerSlices.map((seg, i) => {
-                          const sliceLen = Math.max(0, visibleCharBudget - seg.start);
-                          const shown = seg.text.slice(0, sliceLen);
-                          const showCite = seg.citationId && sliceLen >= seg.text.length;
-                          const isActive = seg.citationId === selectedCitation;
-                          return (
-                            <React.Fragment key={i}>
-                              <span>{shown}</span>
-                              {showCite && seg.citationId && (
-                                <button
-                                  type="button"
-                                  data-autoplay-exempt="true"
-                                  onClick={() =>
-                                    setCitationChoice({
-                                      questionId: question.id,
-                                      citationId: seg.citationId!,
-                                    })
-                                  }
-                                  className={cn(
-                                    'mx-1 inline-flex cursor-pointer items-center rounded-md px-2 py-0.5 align-baseline font-mono text-[14px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-                                    isActive
-                                      ? 'bg-[var(--accent)] text-white shadow-[0_0_12px_var(--ambient-glow)]'
-                                      : 'bg-[var(--accent-soft)] text-[var(--accent-ice)] hover:bg-[var(--accent)] hover:text-white'
-                                  )}
-                                  aria-label={`Inspect source ${seg.citationId}`}
-                                >
-                                  [{seg.citationId}]
-                                </button>
-                              )}
-                            </React.Fragment>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3">
-                      <span className="font-body text-[13.5px] text-[var(--foreground-muted)]">
-                        Click any citation to inspect source
-                      </span>
-
-                      <div className="flex flex-wrap items-center gap-2">
-                        <button
-                          type="button"
-                          data-autoplay-exempt="true"
-                          onClick={onExploreAnother}
-                          className="btn-secondary-glass inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] px-3.5 py-1.5 font-body text-[14px] text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
-                        >
-                          <ArrowUp className="h-3.5 w-3.5" />
-                          <span>Explore another</span>
-                        </button>
-                        <button
-                          type="button"
-                          data-autoplay-exempt="true"
-                          onClick={onJoinWaitlist}
-                          className="btn-primary-gloss inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--accent)] px-4 py-1.5 font-body text-[14px] font-medium text-white hover:brightness-110"
-                        >
-                          <span>Join Waitlist</span>
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Interactive Source Card with 3D Cursor Tilt */}
-                  <div
-                    ref={sourceCardRef}
-                    onPointerMove={handleSourceCardMove}
-                    onPointerLeave={handleSourceCardLeave}
-                    className="stage6-source-panel glass-frosted col-span-5 flex flex-col justify-between rounded-3xl p-4 xl:p-6 transition-transform duration-200 will-change-transform"
+                  <BorderGlow
+                    edgeSensitivity={30}
+                    glowColor="217 91 60"
+                    borderRadius={24}
+                    glowRadius={40}
+                    glowIntensity={0.95}
+                    coneSpread={25}
+                    animated={false}
+                    colors={glowColors}
+                    className="stage6-answer-panel col-span-7"
                   >
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 font-body text-[14px] font-medium text-[var(--accent-amber)]">
-                          <FileText className="h-4 w-4" aria-hidden="true" />
-                          <span>Source [{highlightedPassage.citationId}]</span>
-                        </span>
-                        <span className="font-mono text-[14px] text-[var(--foreground-muted)]">
-                          Rank 0{highlightedPassage.rank}
-                        </span>
+                    <div className="glass-optical flex h-full flex-col justify-between rounded-[24px] p-4 xl:p-6">
+                      <div>
+                        <div className="mb-2.5 flex items-center justify-between gap-2 border-b border-[var(--border)] pb-2.5">
+                          <span className="inline-flex items-center gap-2 font-body text-[14px] xl:text-[15px] font-medium text-[var(--foreground)]">
+                            <Sparkles className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
+                            <span>Grounded synthesis</span>
+                          </span>
+                          <span className="inline-flex items-center gap-1.5 font-body text-[13.5px] xl:text-[14px] text-[var(--success)]">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            <span>{question.rankedPassages.length} cited sources</span>
+                          </span>
+                        </div>
+
+                        <div className="min-h-[82px] xl:min-h-[112px] font-body text-[15px] leading-[1.56] xl:text-[17px] xl:leading-[1.62] text-[var(--foreground)]">
+                          {answerSlices.map((seg, i) => {
+                            const sliceLen = Math.max(0, visibleCharBudget - seg.start);
+                            const rawShown = seg.text.slice(0, sliceLen);
+                            const finished = sliceLen >= seg.text.length;
+                            const trimmed = finished ? rawShown.replace(/\s+$/, '') : rawShown;
+                            const hasTrailingSpace = finished && trimmed.length < rawShown.length;
+                            const showCite = Boolean(seg.citationId) && finished;
+                            const isActive = seg.citationId === selectedCitation;
+                            const matchingSource = seg.citationId
+                              ? question.rankedPassages.find((p) => p.citationId === seg.citationId)
+                              : null;
+
+                            return (
+                              <React.Fragment key={i}>
+                                <span>{trimmed}</span>
+                                {showCite && seg.citationId && (
+                                  <button
+                                    type="button"
+                                    data-autoplay-exempt="true"
+                                    onClick={() => handleActivateCitation(seg.citationId!)}
+                                    onMouseEnter={() =>
+                                      setHoveredCitation({
+                                        questionId: question.id,
+                                        citationId: seg.citationId!,
+                                      })
+                                    }
+                                    onMouseLeave={() => setHoveredCitation(null)}
+                                    onFocus={() =>
+                                      setHoveredCitation({
+                                        questionId: question.id,
+                                        citationId: seg.citationId!,
+                                      })
+                                    }
+                                    onBlur={() => setHoveredCitation(null)}
+                                    title={matchingSource ? `Source [${seg.citationId}]: ${matchingSource.sourceTitle}` : undefined}
+                                    className={cn(
+                                      'ml-1 inline-flex cursor-pointer items-center rounded-md px-1.5 py-0.5 align-baseline font-mono text-[12.5px] font-medium leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                                      isActive
+                                        ? 'bg-[var(--accent)] text-white shadow-[0_0_10px_var(--ambient-glow)]'
+                                        : 'bg-[var(--accent-soft)] text-[var(--accent)] hover:bg-[var(--accent)] hover:text-white'
+                                    )}
+                                    aria-label={`Inspect source ${seg.citationId}: ${matchingSource?.sourceTitle ?? ''}`}
+                                  >
+                                    [{seg.citationId}]
+                                  </button>
+                                )}
+                                {hasTrailingSpace && ' '}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
                       </div>
 
-                      <h4 className="mt-2 xl:mt-2.5 font-display text-[17px] xl:text-[20px] font-medium leading-[1.25] text-[var(--foreground)]">
-                        {highlightedPassage.sourceTitle}
-                      </h4>
+                      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2.5 border-t border-[var(--border)] pt-3">
+                        <span className="font-body text-[13px] text-[var(--foreground-muted)]">
+                          Hover or click markers to inspect sources
+                        </span>
 
-                      <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13.5px] xl:text-[14px] text-[var(--accent-ice)]">
-                        <span className="truncate">{highlightedPassage.domain}</span>
-                        <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                      </p>
-
-                      <blockquote className="mt-2.5 xl:mt-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-3 xl:p-3.5 font-body text-[14px] xl:text-[15.5px] leading-[1.45] xl:leading-[1.5] text-[var(--foreground-secondary)]">
-                        &ldquo;{highlightedPassage.excerpt}&rdquo;
-                      </blockquote>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <SpecularButton
+                            type="button"
+                            dataAutoplayExempt
+                            onClick={onExploreAnother}
+                            size="sm"
+                            radius={999}
+                            tint={isLight ? '#3b82f6' : '#ffffff'}
+                            tintOpacity={0.04}
+                            textColor={isLight ? '#0d1322' : '#f5f5f5'}
+                            lineColor={isLight ? '#2563eb' : '#ffffff'}
+                            baseColor={isLight ? '#93b0ea' : '#525252'}
+                            intensity={1}
+                            idleIntensity={0.35}
+                            shineSize={10}
+                            shineFade={34}
+                            thickness={1.2}
+                            glow={isLight ? 0.45 : 0.85}
+                            followMouse
+                            proximity={250}
+                            className="btn-secondary-glass font-body text-[13.5px] font-medium text-[var(--foreground)]"
+                            contentClassName="gap-1.5"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                            <span>Explore another</span>
+                          </SpecularButton>
+                          <SpecularButton
+                            type="button"
+                            dataAutoplayExempt
+                            onClick={onJoinWaitlist}
+                            size="sm"
+                            radius={999}
+                            tint="#ffffff"
+                            tintOpacity={0.04}
+                            textColor="#f5f5f5"
+                            lineColor="#ffffff"
+                            baseColor={isLight ? '#93c5fd' : '#525252'}
+                            intensity={1}
+                            idleIntensity={0.35}
+                            shineSize={10}
+                            shineFade={34}
+                            thickness={1.2}
+                            glow={isLight ? 0.65 : 1}
+                            followMouse
+                            proximity={250}
+                            className="btn-primary-gloss bg-[var(--accent)] font-body text-[13.5px] font-medium text-white hover:brightness-110"
+                            contentClassName="gap-1.5"
+                          >
+                            <span>Join Waitlist</span>
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </SpecularButton>
+                        </div>
+                      </div>
                     </div>
+                  </BorderGlow>
 
-                    <p className="mt-2 xl:mt-3 font-body text-[13.5px] xl:text-[14px] text-[var(--foreground-muted)]">
-                      Every snippet traces to its page slice.
-                    </p>
-                  </div>
+                  {/* Interactive Source Card with BorderGlow & Subtle 3D Cursor Tilt */}
+                  <BorderGlow
+                    edgeSensitivity={30}
+                    glowColor="217 91 60"
+                    borderRadius={24}
+                    glowRadius={40}
+                    glowIntensity={0.95}
+                    coneSpread={25}
+                    animated={false}
+                    colors={glowColors}
+                    className="stage6-source-panel col-span-5"
+                  >
+                    <div
+                      ref={sourceCardRef}
+                      onPointerMove={handleSourceCardMove}
+                      onPointerLeave={handleSourceCardLeave}
+                      className={cn(
+                        'glass-frosted flex h-full flex-col justify-between rounded-[24px] p-4 xl:p-6 transition-all duration-250 will-change-transform',
+                        sourcePulse && 'ring-2 ring-[var(--accent)]/60'
+                      )}
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-2 font-body text-[14px] font-medium text-[var(--accent)]">
+                            <FileText className="h-4 w-4" aria-hidden="true" />
+                            <span>Source [{highlightedPassage.citationId}]</span>
+                          </span>
+                          <span className="font-mono text-[13.5px] text-[var(--foreground-muted)]">
+                            Rank 0{highlightedPassage.rank}
+                          </span>
+                        </div>
+
+                        <h4 className="mt-2 xl:mt-2.5 font-display text-[17px] xl:text-[20px] font-medium leading-[1.25] text-[var(--foreground)]">
+                          {highlightedPassage.sourceTitle}
+                        </h4>
+
+                        <p className="mt-1 inline-flex items-center gap-1.5 font-mono text-[13px] xl:text-[13.5px] text-[var(--accent-ice)]">
+                          <span className="truncate">{highlightedPassage.domain}</span>
+                          <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        </p>
+
+                        <blockquote className="mt-2.5 xl:mt-3 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] p-3 xl:p-3.5 font-body text-[14px] xl:text-[15.5px] leading-[1.48] text-[var(--foreground-secondary)]">
+                          &ldquo;{highlightedPassage.excerpt}&rdquo;
+                        </blockquote>
+                      </div>
+
+                      <p className="mt-2 xl:mt-3 font-body text-[13px] xl:text-[13.5px] text-[var(--foreground-muted)]">
+                        Illustrative example · Every snippet traces to its source.
+                      </p>
+                    </div>
+                  </BorderGlow>
                 </div>
               </div>
             </div>
@@ -1261,7 +1570,9 @@ export function SearchExperience({
           <ExperienceProgress
             variant="desktop"
             activeStageIndex={stageIndex}
-            progress={progress}
+            progress={0}
+            progressBarRef={pipelineBarRef}
+            progressLabelRef={pipelinePctRef}
             onJumpToStage={(idx) => {
               const target = STAGE_BOUNDS[idx]?.jump ?? 0;
               onJumpToStageProgress(target);

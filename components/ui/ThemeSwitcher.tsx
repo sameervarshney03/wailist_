@@ -1,71 +1,77 @@
 'use client';
 
 import React from 'react';
-import { Monitor, Moon, Sun } from 'lucide-react';
-import { useTheme, type ThemePreference } from '@/components/providers/ThemeProvider';
+import { motion } from 'framer-motion';
+import { Moon, Sun } from 'lucide-react';
+import { useTheme } from '@/components/providers/ThemeProvider';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { cn } from '@/lib/utils';
-
-const THEME_OPTIONS: {
-  id: ThemePreference;
-  label: string;
-  Icon: typeof Moon;
-  mobileHide?: boolean;
-}[] = [
-  { id: 'dark', label: 'Midnight Glass (Dark)', Icon: Moon },
-  { id: 'light', label: 'Arctic Glass (Light)', Icon: Sun },
-  { id: 'system', label: 'System theme', Icon: Monitor, mobileHide: true },
-];
 
 export function ThemeSwitcher({
   className,
-  showAllMobile = false,
 }: {
   className?: string;
   showAllMobile?: boolean;
 }) {
-  const { preference, setTheme } = useTheme();
+  const { resolvedTheme, toggleTheme } = useTheme();
+  const reducedMotion = useReducedMotion();
+  const isLight = resolvedTheme === 'light';
 
-  const handleSelect = (e: React.MouseEvent<HTMLButtonElement>, next: ThemePreference) => {
+  const handleToggle = (e: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
-    setTheme(next, {
+    toggleTheme({
       x: rect.left + rect.width / 2,
       y: rect.top + rect.height / 2,
     });
   };
 
   return (
-    <div
-      role="group"
-      aria-label="Color theme"
+    <button
+      type="button"
+      onClick={handleToggle}
+      aria-label={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
+      aria-pressed={isLight}
+      title={isLight ? 'Switch to dark mode' : 'Switch to light mode'}
       data-autoplay-exempt="true"
       className={cn(
-        'glass-subtle inline-flex items-center gap-0.5 rounded-full border border-[var(--glass-border)] bg-[var(--glass-background)] p-0.5 backdrop-blur-md transition-colors',
+        'glass-subtle relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-background)] text-[var(--foreground)] transition-colors duration-200 hover:border-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
         className
       )}
     >
-      {THEME_OPTIONS.map(({ id, label, Icon, mobileHide }) => {
-        const active = preference === id;
-        return (
-          <button
-            key={id}
-            type="button"
-            onClick={(e) => handleSelect(e, id)}
-            aria-label={label}
-            aria-pressed={active}
-            title={label}
-            data-autoplay-exempt="true"
-            className={cn(
-              'h-7 w-7 cursor-pointer items-center justify-center rounded-full transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
-              mobileHide && !showAllMobile ? 'hidden sm:flex' : 'flex',
-              active
-                ? 'btn-primary-gloss bg-[var(--accent)] text-white shadow-[0_2px_10px_rgba(59,130,246,0.35)]'
-                : 'text-[var(--foreground-secondary)] hover:text-[var(--foreground)]'
-            )}
-          >
-            <Icon className="h-3.5 w-3.5" aria-hidden="true" />
-          </button>
-        );
-      })}
-    </div>
+      <motion.span
+        initial={false}
+        animate={
+          reducedMotion
+            ? { opacity: isLight ? 1 : 0 }
+            : {
+                scale: isLight ? 1 : 0.4,
+                rotate: isLight ? 0 : -90,
+                opacity: isLight ? 1 : 0,
+              }
+        }
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute inset-0 flex items-center justify-center"
+        aria-hidden="true"
+      >
+        <Sun className="h-3.5 w-3.5 text-[var(--accent)]" />
+      </motion.span>
+      <motion.span
+        initial={false}
+        animate={
+          reducedMotion
+            ? { opacity: isLight ? 0 : 1 }
+            : {
+                scale: isLight ? 0.4 : 1,
+                rotate: isLight ? 90 : 0,
+                opacity: isLight ? 0 : 1,
+              }
+        }
+        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+        className="absolute inset-0 flex items-center justify-center"
+        aria-hidden="true"
+      >
+        <Moon className="h-3.5 w-3.5 text-[var(--accent-ice)]" />
+      </motion.span>
+    </button>
   );
 }
