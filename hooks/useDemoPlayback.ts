@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type gsap from 'gsap';
+import { KEYWORD_SEMANTIC_STOPS } from '@/components/sections/KeywordSemanticSection';
 
 export type PlaybackMode = 'idle' | 'autoplay' | 'manual' | 'completed';
 
@@ -142,23 +143,65 @@ export function useDemoPlayback({
       );
     }
 
-    // Two ways of searching, unified — scrub through sticky 3D glass stack choreography
+    // Two ways of searching, unified — stops strictly at completed animation keyframes
     const approachTop = docTopOf(approachEl);
     if (approachTop !== null && approachEl) {
+      const navOffset = Math.max(
+        64,
+        (document.querySelector('header')?.getBoundingClientRect().height ?? 72) + 12
+      );
       const approachSpan = Math.max(0, approachEl.offsetHeight - vh);
       if (approachSpan > vh * 0.4) {
+        // Desktop pinned 3D stack: synchronized directly with KEYWORD_SEMANTIC_STOPS
         segments.push(
-          { toY: approachTop + approachSpan * 0.08, duration: 1.5, ease: 'power2.out', pauseAfter: 0.55 },
-          { toY: approachTop + approachSpan * 0.34, duration: 1.8, ease: 'power2.inOut', pauseAfter: 0.55 },
-          { toY: approachTop + approachSpan * 0.56, duration: 1.8, ease: 'power2.inOut', pauseAfter: 0.55 },
-          { toY: approachTop + approachSpan * 0.88, duration: 2.0, ease: 'power2.out', pauseAfter: 0.85 }
+          {
+            toY: approachTop + approachSpan * KEYWORD_SEMANTIC_STOPS.intro,
+            duration: 2.3,
+            ease: 'power2.inOut',
+            pauseAfter: 1.2,
+          },
+          {
+            toY: approachTop + approachSpan * KEYWORD_SEMANTIC_STOPS.keyword,
+            duration: 2.2,
+            ease: 'power2.inOut',
+            pauseAfter: 1.4,
+          },
+          {
+            toY: approachTop + approachSpan * KEYWORD_SEMANTIC_STOPS.semantic,
+            duration: 2.0,
+            ease: 'power2.inOut',
+            pauseAfter: 1.4,
+          },
+          {
+            toY: approachTop + approachSpan * KEYWORD_SEMANTIC_STOPS.unified,
+            duration: 2.2,
+            ease: 'power2.inOut',
+            pauseAfter: 1.6,
+          }
         );
       } else {
+        // Mobile / tablet normal-flow stack: center heading & each card cleanly below navbar
         segments.push({
-          toY: Math.max(0, approachTop - 44),
+          toY: Math.max(0, approachTop - navOffset),
           duration: 1.8,
           ease: 'power2.inOut',
-          pauseAfter: 0.75,
+          pauseAfter: 1.2,
+        });
+        const cards = Array.from(approachEl.querySelectorAll('article')) as HTMLElement[];
+        const holds = [1.4, 1.4, 1.6];
+        cards.forEach((card, idx) => {
+          const cardTop = docTopOf(card);
+          if (cardTop === null) return;
+          const centeredOffset = Math.max(
+            navOffset,
+            Math.round((vh - card.offsetHeight) * 0.5)
+          );
+          segments.push({
+            toY: Math.max(0, cardTop - centeredOffset),
+            duration: 1.4,
+            ease: 'power2.inOut',
+            pauseAfter: holds[idx] ?? 1.4,
+          });
         });
       }
     }
@@ -577,6 +620,42 @@ export function useDemoPlayback({
       window.removeEventListener('scroll', onScroll);
     };
   }, [cancelAutoplayToManual, killAutoplayOnly]);
+
+  // Recalculate autoplay stopping positions on viewport resize (ignoring mobile address-bar jitter)
+  // and orientation changes without breaking playback continuity.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    let lastW = window.innerWidth;
+    let lastH = window.innerHeight;
+    let resizeTimer: number | null = null;
+
+    const handleViewportChange = (force: boolean) => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const widthChanged = Math.abs(w - lastW) > 8;
+      const desktopHeightChanged = w >= 1024 && Math.abs(h - lastH) > 40;
+      if (!force && !widthChanged && !desktopHeightChanged) return;
+      lastW = w;
+      lastH = h;
+
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => {
+        if (modeRef.current === 'autoplay' && timelineRef.current) {
+          void runJourneyFromY(window.scrollY);
+        }
+      }, 220);
+    };
+
+    const onResize = () => handleViewportChange(false);
+    const onOrientation = () => handleViewportChange(true);
+    window.addEventListener('resize', onResize, { passive: true });
+    window.addEventListener('orientationchange', onOrientation, { passive: true });
+    return () => {
+      if (resizeTimer !== null) window.clearTimeout(resizeTimer);
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onOrientation);
+    };
+  }, [runJourneyFromY]);
 
   useEffect(() => {
     return () => {

@@ -72,7 +72,7 @@ export function DiscoverRetrieveStage({
 
         {/* Bounded Card Arena (strictly below heading — impossible to overlap heading!) */}
         <div
-          className="dr-arena relative h-[clamp(310px,52vh,440px)] w-full shrink-0 overflow-hidden"
+          className="dr-arena relative h-[clamp(340px,54vh,460px)] w-full shrink-0 overflow-hidden"
           style={{ perspective: '1400px', transformStyle: 'preserve-3d' }}
         >
           {/* Subtle atmospheric illumination behind cards */}
@@ -93,8 +93,9 @@ export function DiscoverRetrieveStage({
 
             return (
               <article
-                key={page.id}
+                key={`dr-slot-${i}`}
                 data-dr-doc={i}
+                data-dr-doc-id={page.id}
                 data-dr-selected={isSelected ? 'true' : 'false'}
                 className={`dr-doc dr-doc-${i} absolute left-1/2 top-1/2 w-[360px] max-w-[94%] will-change-transform`}
                 style={{ transformStyle: 'preserve-3d' }}

@@ -103,6 +103,18 @@ const STACK_COPY_BY_QUERY: Record<QuestionId, StackCopy> = {
   },
 };
 
+/**
+ * Authoritative normalized scroll stopping positions for autoplay inside #our-approach.
+ * Each stop sits strictly inside a completed, motionless reading window AFTER all
+ * corresponding reveal/rotation/translation/opacity tweens have finished.
+ */
+export const KEYWORD_SEMANTIC_STOPS = {
+  intro: 0.365,    // Typography intro complete (0.35), lift starts at 0.38 -> hold 1.2s
+  keyword: 0.615,  // Keyword plate settled (0.60), Semantic starts at 0.635 -> hold 1.4s
+  semantic: 0.785, // Semantic plate settled (0.77), unification starts at 0.805 -> hold 1.4s
+  unified: 0.965,  // Unified plate & fade-out settled (0.945) -> hold 1.6s
+} as const;
+
 interface KeywordSemanticSectionProps {
   question?: SearchDemoQuestion;
 }
@@ -273,7 +285,8 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
           )
           .to('.ks3d-ambient-blue', { opacity: 0.74, x: '-14%', duration: 0.16 }, 0.44)
 
-          // ── 0.65–0.82: Keyword recedes in 3D depth; Semantic overlaps from lower-right ──
+          // ── 0.635–0.77: Keyword recedes in 3D depth; Semantic overlaps from lower-right ──
+          // (Settled reading window across 0.77–0.805; autoplay stops cleanly at 0.785)
           .to(
             '.ks3d-panel-kw',
             {
@@ -285,12 +298,12 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               rotationY: 4.5,
               scale: 0.93,
               opacity: 0.74,
-              duration: 0.14,
+              duration: 0.13,
               ease: 'power2.inOut',
             },
-            0.64
+            0.635
           )
-          .to('.ks3d-kw-backsheet', { opacity: 0.2, duration: 0.12 }, 0.64)
+          .to('.ks3d-kw-backsheet', { opacity: 0.2, duration: 0.11 }, 0.635)
           .to(
             '.ks3d-panel-sem',
             {
@@ -302,15 +315,16 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               rotationY: -2,
               scale: 1,
               opacity: 1,
-              duration: 0.14,
+              duration: 0.13,
               ease: 'power2.out',
             },
-            0.65
+            0.64
           )
-          .to('.ks3d-ambient-blue', { opacity: 0.4, duration: 0.14 }, 0.65)
-          .to('.ks3d-ambient-violet', { opacity: 0.78, x: '12%', duration: 0.15 }, 0.65)
+          .to('.ks3d-ambient-blue', { opacity: 0.4, duration: 0.12 }, 0.64)
+          .to('.ks3d-ambient-violet', { opacity: 0.78, x: '12%', duration: 0.13 }, 0.64)
 
-          // ── 0.82–0.95: Both straighten & blend into Unified Result via 1:1 complementary clip masks ──
+          // ── 0.805–0.945: Both straighten & blend into Unified Result via 1:1 complementary clip masks ──
+          // (Settled reading window across 0.945–1.00; autoplay stops cleanly at 0.965)
           .to(
             '.ks3d-panel-kw',
             {
@@ -322,10 +336,10 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               rotationY: 0,
               scale: 1,
               opacity: 0.52,
-              duration: 0.06,
+              duration: 0.045,
               ease: 'power2.inOut',
             },
-            0.78
+            0.805
           )
           .to(
             '.ks3d-panel-sem',
@@ -338,32 +352,32 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               rotationY: 0,
               scale: 1,
               opacity: 0.62,
-              duration: 0.06,
+              duration: 0.045,
               ease: 'power2.inOut',
             },
-            0.78
+            0.805
           )
-          .to('.ks3d-kw-backsheet', { opacity: 0, duration: 0.06 }, 0.78)
-          .to('.ks3d-ambient-blue', { opacity: 0.48, x: '-2%', scale: 1.04, duration: 0.1 }, 0.81)
-          .to('.ks3d-ambient-violet', { opacity: 0.48, x: '2%', scale: 1.04, duration: 0.1 }, 0.81)
+          .to('.ks3d-kw-backsheet', { opacity: 0, duration: 0.045 }, 0.805)
+          .to('.ks3d-ambient-blue', { opacity: 0.48, x: '-2%', scale: 1.04, duration: 0.085 }, 0.815)
+          .to('.ks3d-ambient-violet', { opacity: 0.48, x: '2%', scale: 1.04, duration: 0.085 }, 0.815)
           // Synchronized 1:1 complementary clip-path sweep: ZERO double-text overlap on every frame!
           .to(
             '.ks3d-panel-kw',
             {
               clipPath: 'inset(0% 0% 0% 100%)',
-              duration: 0.095,
+              duration: 0.085,
               ease: 'power2.inOut',
             },
-            0.825
+            0.835
           )
           .to(
             '.ks3d-panel-sem',
             {
               clipPath: 'inset(0% 0% 0% 100%)',
-              duration: 0.095,
+              duration: 0.085,
               ease: 'power2.inOut',
             },
-            0.825
+            0.835
           )
           .to(
             '.ks3d-panel-unified',
@@ -373,18 +387,18 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               scale: 1,
               opacity: 1,
               clipPath: 'inset(0% 0% 0% 0%)',
-              duration: 0.095,
+              duration: 0.085,
               ease: 'power2.inOut',
             },
-            0.825
+            0.835
           )
-          .to('.ks3d-unified-copy', { opacity: 1, y: 0, duration: 0.065, ease: 'power2.out' }, 0.86)
+          .to('.ks3d-unified-copy', { opacity: 1, y: 0, duration: 0.055, ease: 'power2.out' }, 0.865)
 
-          // ── 0.95–1.00: Calm settle & release straight into ProblemSection ──
-          .to('.ks3d-panel-kw', { opacity: 0, duration: 0.04 }, 0.93)
-          .to('.ks3d-panel-sem', { opacity: 0, duration: 0.04 }, 0.93)
-          .to('.ks3d-ambient-blue', { opacity: 0.24, duration: 0.05 }, 0.95)
-          .to('.ks3d-ambient-violet', { opacity: 0.2, duration: 0.05 }, 0.95);
+          // ── 0.92–0.95: Calm final settle before autoplay hold at 0.965 ──
+          .to('.ks3d-panel-kw', { opacity: 0, duration: 0.025 }, 0.92)
+          .to('.ks3d-panel-sem', { opacity: 0, duration: 0.025 }, 0.92)
+          .to('.ks3d-ambient-blue', { opacity: 0.24, duration: 0.03 }, 0.92)
+          .to('.ks3d-ambient-violet', { opacity: 0.2, duration: 0.03 }, 0.92);
 
         ScrollTrigger.refresh();
       }, el);

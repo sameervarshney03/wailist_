@@ -64,11 +64,11 @@ export function HeroPatternWaves() {
   }, []);
 
   const isLight = resolvedTheme === 'light';
-  // Light mode dots darkened with richer royal blue/indigo contrast against the Arctic Glass surface.
-  // Dark mode remains identical to the existing design.
-  const waveColor = isLight ? '#1E3A8A' : '#3b82f6';
-  const highlightColor = isLight ? '#4F46E5' : undefined;
-  const bgColor = isLight ? 'rgba(228, 236, 252, 0)' : '#000000';
+  // Light mode uses a cohesive monochromatic blue palette derived from our brand theme
+  // (no purple/indigo or muddy grey tones). Dark mode remains completely untouched.
+  const waveColor = isLight ? '#5989ED' : '#3b82f6';
+  const highlightColor = isLight ? '#2563EB' : undefined;
+  const bgColor = isLight ? 'rgba(242, 246, 255, 0)' : '#000000';
 
   return (
     <div
@@ -78,10 +78,10 @@ export function HeroPatternWaves() {
     >
       {/* Static atmospheric fallback underneath WebGL */}
       <div
-        className="absolute inset-0 transition-opacity duration-500"
+        className="absolute inset-0 transition-[background,opacity] duration-500"
         style={{
           background: isLight
-            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(129, 162, 240, 0.42) 0%, #E4ECFC 78%)'
+            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(199, 215, 250, 0.52) 0%, #F2F6FF 78%)'
             : 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(59,130,246,0.22) 0%, rgba(5,7,11,0.96) 72%)',
         }}
       />
@@ -90,8 +90,8 @@ export function HeroPatternWaves() {
         <div
           className={
             isLight
-              ? 'absolute inset-0 h-full w-full opacity-100'
-              : 'absolute inset-0 h-full w-full opacity-90'
+              ? 'absolute inset-0 h-full w-full opacity-100 transition-opacity duration-500'
+              : 'absolute inset-0 h-full w-full opacity-90 transition-opacity duration-500'
           }
         >
           <PatternWaves
@@ -100,18 +100,30 @@ export function HeroPatternWaves() {
             highlightColor={highlightColor}
             backgroundColor={bgColor}
             luminousInk={isLight}
-            shine={isLight ? 1.44 : undefined}
-            contrast={isLight ? 1.56 : undefined}
-            depth={isLight ? 1.14 : undefined}
+            shine={isLight ? 1.12 : undefined}
+            contrast={isLight ? 1.28 : undefined}
+            depth={isLight ? 1.0 : undefined}
             fade="edges"
             interactive
             cursorSize={52}
             cursorStrength={0.65}
             intro={false}
             paused={!inView}
-            opacity={isLight ? 1.0 : 0.88}
+            opacity={isLight ? 0.9 : 0.88}
           />
         </div>
+      )}
+
+      {/* Subtle light-mode-only center softening so dots stay airy behind heading, copy, and CTAs */}
+      {isLight && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 transition-opacity duration-500"
+          style={{
+            background:
+              'radial-gradient(ellipse 56% 52% at 50% 48%, rgba(242, 246, 255, 0.72) 0%, rgba(242, 246, 255, 0.36) 52%, rgba(242, 246, 255, 0) 84%)',
+          }}
+        />
       )}
     </div>
   );

@@ -189,6 +189,11 @@ export function SearchExperience({
     return () => io.disconnect();
   }, [trackRef]);
 
+  useEffect(() => {
+    lastStageRef.current = -1;
+    lastAnswerCharsRef.current = -1;
+  }, [question.id]);
+
   // Desktop Pinned GSAP Master ScrollTrigger Timeline + Mobile Directional Focus-and-Reveal
   useEffect(() => {
     const track = trackRef.current;
@@ -393,18 +398,22 @@ export function SearchExperience({
         // Strict complementary clip-path masking — ZERO ghost text, ZERO duplicate headings!
         // ══════════════════════════════════════════════════════════════════════════
         const arenaEl = stage.querySelector<HTMLElement>('.dr-arena');
-        const doc0El = stage.querySelector<HTMLElement>('.dr-doc-0');
+        const allDocEls = Array.from(stage.querySelectorAll<HTMLElement>('.dr-doc'));
         const arenaW = arenaEl?.offsetWidth ?? 940;
-        const arenaH = arenaEl?.offsetHeight ?? 380;
-        const smallW = Math.min(390, Math.max(250, arenaW * 0.44));
+        const arenaH = arenaEl?.offsetHeight ?? 420;
+        const smallW = Math.min(396, Math.max(250, arenaW * 0.44));
         const wideW = Math.min(880, Math.max(540, arenaW * 0.94));
         // Compact tight 2×2 horizontal spacing with guaranteed safe gap between columns
         const colOffsetX = smallW * 0.5 + 14;
-        // Measured doc height guarantees zero collision with heading or neighbor rows
-        const estDocH = Math.max(88, Math.min(118, doc0El?.offsetHeight || 104));
-        const gridRowY = Math.min(arenaH * 0.25, estDocH * 0.5 + 14);
-        // Retrieve 3 separated rows with consistent 16–20px vertical gaps
-        const rowGap = Math.min(arenaH * 0.33, estDocH + 18);
+        // Measure tallest card across ALL 4 candidate docs (handles 2-line titles across every question!)
+        allDocEls.forEach((d) => {
+          d.style.width = `${smallW}px`;
+        });
+        const rawMaxDocH = allDocEls.reduce((maxH, d) => Math.max(maxH, d.offsetHeight || 0), 104);
+        const estDocH = Math.max(88, Math.min(arenaH * 0.3, rawMaxDocH));
+        // Guaranteed zero collision for 2×2 grid AND 3 vertical Retrieve rows across all 4 questions
+        const gridRowY = Math.min((arenaH - estDocH) * 0.46, estDocH * 0.5 + 14);
+        const rowGap = Math.min((arenaH - estDocH) * 0.5 - 4, estDocH + 16);
         const rowY = [-rowGap, 0, rowGap];
 
         gsap.set('.stage-dr-layer', { opacity: 0 });
@@ -617,6 +626,8 @@ export function SearchExperience({
         });
 
         onScrollBoundsChange({ start: activeTrigger.start, end: activeTrigger.end });
+        // Immediately sync visual state to current scroll position after question switch / rebuild
+        tl.progress(activeTrigger.progress);
       }, track);
 
       ctx = gCtx;
@@ -632,6 +643,7 @@ export function SearchExperience({
   }, [
     onProgressEndReached,
     onScrollBoundsChange,
+    question.id,
     reducedMotion,
     trackRef,
     usePinnedDesktop,

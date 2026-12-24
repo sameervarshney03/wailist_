@@ -487,12 +487,15 @@ void main() {
         vec2 local = rel - center;
         float alpha = coverage(local, f.r) * f.g;
         if (uLuminous > 0.5) {
-          float glow = exp(-length(local) / max(uPitch.y * 0.95, 1.0)) * f.b * 0.24 * f.g;
+          float glow = exp(-length(local) / max(uPitch.y * 0.95, 1.0)) * f.b * 0.14 * f.g;
           float totalA = clamp(alpha + glow, 0.0, 1.0);
           if (totalA > ink.a) {
-            vec3 valley = uColor * vec3(0.32, 0.50, 0.78);
-            vec3 body = mix(valley, uColor, smoothstep(0.10, 0.60, f.r));
-            vec3 markCol = mix(body, uAccent, clamp(f.b * 0.72, 0.0, 1.0));
+            // Cohesive monochromatic blue ramp: #C7D7FA -> #93B4F5 -> uColor (#5989ED) -> uAccent (#2563EB)
+            vec3 subtleBlue = vec3(0.780, 0.843, 0.980);
+            vec3 mediumBlue = vec3(0.576, 0.706, 0.961);
+            vec3 body = mix(subtleBlue, mediumBlue, smoothstep(0.06, 0.42, f.r));
+            body = mix(body, uColor, smoothstep(0.42, 0.78, f.r));
+            vec3 markCol = mix(body, uAccent, clamp(f.b * 0.76, 0.0, 1.0));
             ink = vec4(markCol * totalA, totalA);
           }
         } else if (alpha > ink.a) {
