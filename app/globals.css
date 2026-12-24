@@ -230,6 +230,7 @@
     background-color: var(--background);
     overflow-x: clip;
     scroll-padding-top: 96px;
+    scroll-padding-bottom: 120px;
     /* Hide browser scrollbar globally while preserving native wheel, touch, trackpad & keyboard scroll */
     scrollbar-width: none;
     -ms-overflow-style: none;
@@ -980,6 +981,94 @@ html.lenis body {
   }
 }
 
+/* Global BrandLoader & Top Route Progress Animations (calm, theme-aware) */
+.se-loader-glow {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.42) 0%, rgba(129, 140, 248, 0.22) 55%, transparent 75%);
+  animation: seLoaderBreath 2.1s ease-in-out infinite;
+}
+
+[data-theme="light"] .se-loader-glow {
+  background: radial-gradient(circle, rgba(29, 78, 216, 0.36) 0%, rgba(109, 40, 217, 0.2) 55%, transparent 75%);
+}
+
+.se-loader-icon {
+  animation: seLoaderIconPulse 2.1s ease-in-out infinite;
+}
+
+.se-loader-shimmer {
+  background: linear-gradient(90deg, transparent 0%, #3b82f6 35%, #818cf8 70%, transparent 100%);
+  animation: seProgressShimmer 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+[data-theme="light"] .se-loader-shimmer {
+  background: linear-gradient(90deg, transparent 0%, #1d4ed8 35%, #6d28d9 70%, transparent 100%);
+}
+
+.se-route-progress-line {
+  background: linear-gradient(90deg, #3b82f6 0%, #818cf8 55%, #a78bfa 100%);
+  background-size: 200% 100%;
+  box-shadow: 0 0 12px rgba(59, 130, 246, 0.55);
+  animation: seRouteLineSlide 1.5s linear infinite;
+}
+
+[data-theme="light"] .se-route-progress-line {
+  background: linear-gradient(90deg, #1d4ed8 0%, #4338ca 55%, #6d28d9 100%);
+  box-shadow: 0 0 10px rgba(29, 78, 216, 0.45);
+}
+
+.se-btn-spinner {
+  animation: spin 0.72s linear infinite;
+}
+
+@keyframes seLoaderBreath {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes seLoaderIconPulse {
+  0%, 100% {
+    opacity: 0.8;
+    transform: scale(0.97);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@keyframes seProgressShimmer {
+  0% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes seRouteLineSlide {
+  0% {
+    transform: translateX(-65%);
+  }
+  50% {
+    transform: translateX(-12%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .se-route-enter {
   animation: seRouteEnter 560ms var(--ease-standard) both;
 }
@@ -1008,9 +1097,26 @@ html.lenis body {
   background-size: 28px 28px;
 }
 
+/* Lightweight mobile glass blur for smoother 60fps scrolling on lower-powered devices */
+@media (max-width: 767px) {
+  .glass-frosted {
+    -webkit-backdrop-filter: blur(12px) saturate(125%);
+    backdrop-filter: blur(12px) saturate(125%);
+  }
+
+  .glass-optical {
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    backdrop-filter: blur(14px) saturate(135%);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .se-route-fade,
-  .se-route-enter {
+  .se-route-enter,
+  .se-loader-glow,
+  .se-loader-icon,
+  .se-loader-shimmer,
+  .se-route-progress-line {
     animation: none !important;
   }
 }

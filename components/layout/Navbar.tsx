@@ -64,13 +64,13 @@ export function Navbar() {
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--accent-soft)]">
                 <Search className="h-3.5 w-3.5 text-[var(--accent)]" aria-hidden="true" />
               </span>
-              <span className="font-display text-[15.5px] font-medium tracking-[-0.02em] text-[var(--foreground)] sm:text-[16.5px]">
+              <span className="font-display text-[14.5px] font-medium tracking-[-0.02em] text-[var(--foreground)] min-[380px]:text-[15.5px] sm:text-[16.5px]">
                 SearchEngine
               </span>
             </Link>
 
             {/* Right: Light/Dark Toggle + Join the Waitlist CTA */}
-            <div className="flex shrink-0 items-center gap-2">
+            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <ThemeSwitcher />
 
               <SpecularButton
@@ -94,10 +94,11 @@ export function Navbar() {
                 followMouse
                 proximity={250}
                 dataAutoplayExempt
-                className="btn-primary-gloss group inline-flex shrink-0 whitespace-nowrap bg-[var(--accent)] px-3.5 py-2 font-body text-[13px] font-medium text-white shadow-[0_8px_22px_-6px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98] sm:px-5 sm:text-[14.5px]"
-                contentClassName="gap-1.5"
+                className="btn-primary-gloss group inline-flex shrink-0 whitespace-nowrap bg-[var(--accent)] px-3 py-1.5 font-body text-[12.5px] font-medium text-white shadow-[0_8px_22px_-6px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98] min-[380px]:px-3.5 min-[380px]:py-2 min-[380px]:text-[13px] sm:px-5 sm:text-[14.5px]"
+                contentClassName="gap-1 sm:gap-1.5"
               >
-                <span>Join the Waitlist</span>
+                <span className="min-[380px]:hidden">Join</span>
+                <span className="hidden min-[380px]:inline">Join the Waitlist</span>
                 <ArrowRight
                   className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
                   aria-hidden="true"

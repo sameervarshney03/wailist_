@@ -116,15 +116,15 @@ export function useDemoPlayback({
     const segments: JourneySegment[] = [];
 
     if (bounds && howEl && bounds.end > bounds.start + vh * 0.4) {
-      // Desktop pinned 6-stage Apple-style film with deliberate reading beats & ~4.5s on final answer
+      // Desktop pinned 6-stage Apple-style film with calm, unhurried reading holds between every stage
       const span = bounds.end - bounds.start;
       segments.push(
-        { toY: bounds.start + span * 0.05, duration: 1.5, ease: 'power2.inOut', pauseAfter: 0.35 },
-        { toY: bounds.start + span * 0.25, duration: 2.4, ease: 'power2.inOut', pauseAfter: 0.65 },
-        { toY: bounds.start + span * 0.42, duration: 2.4, ease: 'power1.inOut', pauseAfter: 0.6 },
-        { toY: bounds.start + span * 0.60, duration: 2.5, ease: 'power2.inOut', pauseAfter: 0.7 },
-        { toY: bounds.start + span * 0.78, duration: 2.5, ease: 'power2.inOut', pauseAfter: 0.7 },
-        { toY: bounds.end, duration: 1.8, ease: 'power2.out', pauseAfter: 3.9 }
+        { toY: bounds.start + span * 0.06, duration: 1.8, ease: 'power2.inOut', pauseAfter: 0.45 },
+        { toY: bounds.start + span * 0.25, duration: 2.7, ease: 'power2.inOut', pauseAfter: 0.9 },
+        { toY: bounds.start + span * 0.41, duration: 2.8, ease: 'power1.inOut', pauseAfter: 0.9 },
+        { toY: bounds.start + span * 0.635, duration: 3.4, ease: 'none', pauseAfter: 1.2 },
+        { toY: bounds.start + span * 0.785, duration: 2.8, ease: 'power2.inOut', pauseAfter: 1.0 },
+        { toY: bounds.end, duration: 2.2, ease: 'power2.out', pauseAfter: 3.8 }
       );
     } else if (howEl) {
       // Unpinned stacked mobile/compact flow across all 6 stages with comfortable reading pauses
@@ -142,15 +142,25 @@ export function useDemoPlayback({
       );
     }
 
-    // Search Circles (~2.5s)
+    // Two ways of searching, unified — scrub through sticky 3D glass stack choreography
     const approachTop = docTopOf(approachEl);
-    if (approachTop !== null) {
-      segments.push({
-        toY: Math.max(0, approachTop - 44),
-        duration: 1.8,
-        ease: 'power2.inOut',
-        pauseAfter: 0.75,
-      });
+    if (approachTop !== null && approachEl) {
+      const approachSpan = Math.max(0, approachEl.offsetHeight - vh);
+      if (approachSpan > vh * 0.4) {
+        segments.push(
+          { toY: approachTop + approachSpan * 0.08, duration: 1.5, ease: 'power2.out', pauseAfter: 0.55 },
+          { toY: approachTop + approachSpan * 0.34, duration: 1.8, ease: 'power2.inOut', pauseAfter: 0.55 },
+          { toY: approachTop + approachSpan * 0.56, duration: 1.8, ease: 'power2.inOut', pauseAfter: 0.55 },
+          { toY: approachTop + approachSpan * 0.88, duration: 2.0, ease: 'power2.out', pauseAfter: 0.85 }
+        );
+      } else {
+        segments.push({
+          toY: Math.max(0, approachTop - 44),
+          duration: 1.8,
+          ease: 'power2.inOut',
+          pauseAfter: 0.75,
+        });
+      }
     }
 
     // Problem, Capabilities & Developers (~6.1s)
@@ -384,8 +394,18 @@ export function useDemoPlayback({
   );
 
   const pauseDemo = useCallback(() => {
-    cancelAutoplayToManual();
-  }, [cancelAutoplayToManual]);
+    killAutoplayOnly();
+    if (modeRef.current === 'autoplay') {
+      setPlaybackMode('manual');
+    }
+  }, [killAutoplayOnly, setPlaybackMode]);
+
+  const completeDemo = useCallback(() => {
+    killAutoplayOnly();
+    if (modeRef.current !== 'completed') {
+      setPlaybackMode('completed');
+    }
+  }, [killAutoplayOnly, setPlaybackMode]);
 
   const resumeDemo = useCallback(() => {
     if (typeof window === 'undefined' || reducedMotion) return;
@@ -462,30 +482,61 @@ export function useDemoPlayback({
     [computeBounds, killAutoplayOnly, setPlaybackMode, smoothJumpToY]
   );
 
-  // Global intentional user-input interruption listeners during autoplay (never hover/pointermove!)
+  // Intentional user-input interruption listeners ONLY during active autoplay.
+  // Distinguishes deliberate user intent from minor trackpad jitter, taps, address-bar resizes,
+  // and programmatic scroll writes so playback never pauses accidentally at 2%.
   useEffect(() => {
     if (typeof window === 'undefined') return;
 
-    const onWheel = () => {
-      if (modeRef.current === 'autoplay') {
-        cancelAutoplayToManual();
-      } else if (timelineRef.current) {
-        killAutoplayOnly();
+    let touchStartY: number | null = null;
+    let touchStartX: number | null = null;
+
+    const onWheel = (e: WheelEvent) => {
+      if (modeRef.current !== 'autoplay') {
+        if (timelineRef.current && Math.abs(e.deltaY) >= 12) killAutoplayOnly();
+        return;
       }
+      // Ignore tiny incidental trackpad micro-movements / inertia tails
+      if (Math.abs(e.deltaY) < 12 && Math.abs(e.deltaX) < 12) return;
+      cancelAutoplayToManual();
     };
 
     const onTouchStart = (e: TouchEvent) => {
-      if (modeRef.current === 'autoplay' && !isAutoplayExemptTarget(e.target)) {
-        cancelAutoplayToManual();
-      } else if (timelineRef.current && !isAutoplayExemptTarget(e.target)) {
-        killAutoplayOnly();
+      if (isAutoplayExemptTarget(e.target) || e.touches.length === 0) {
+        touchStartY = null;
+        touchStartX = null;
+        return;
       }
+      touchStartY = e.touches[0].clientY;
+      touchStartX = e.touches[0].clientX;
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (touchStartY === null || touchStartX === null || e.touches.length === 0) return;
+      const dy = Math.abs(e.touches[0].clientY - touchStartY);
+      const dx = Math.abs(e.touches[0].clientX - touchStartX);
+      // Only cancel on intentional swipe gesture (>= 18px), never micro-taps
+      if (dy >= 18 || dx >= 18) {
+        touchStartY = null;
+        touchStartX = null;
+        if (modeRef.current === 'autoplay') {
+          cancelAutoplayToManual();
+        } else if (timelineRef.current) {
+          killAutoplayOnly();
+        }
+      }
+    };
+
+    const onTouchEnd = () => {
+      touchStartY = null;
+      touchStartX = null;
     };
 
     const onPointerDown = (e: PointerEvent) => {
       if (modeRef.current !== 'autoplay') return;
+      // Only scrollbar grabs cancel immediately; ordinary clicks on page text/UI shouldn't falsely pause
       const isScrollbarClick = e.clientX >= document.documentElement.clientWidth;
-      if (isScrollbarClick || !isAutoplayExemptTarget(e.target)) {
+      if (isScrollbarClick) {
         cancelAutoplayToManual();
       }
     };
@@ -502,13 +553,16 @@ export function useDemoPlayback({
       if (modeRef.current !== 'autoplay' || !timelineRef.current) return;
       const elapsed = performance.now() - programmaticWriteAtRef.current;
       const delta = Math.abs(window.scrollY - programmaticTargetYRef.current);
-      if (elapsed > 85 && delta > 28) {
+      // Generous window (240ms / 64px) ignores programmatic sync jitter & mobile bar height shifts
+      if (elapsed > 240 && delta > 64) {
         cancelAutoplayToManual();
       }
     };
 
     window.addEventListener('wheel', onWheel, { passive: true });
     window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchmove', onTouchMove, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true });
     window.addEventListener('pointerdown', onPointerDown, { passive: true });
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('scroll', onScroll, { passive: true });
@@ -516,6 +570,8 @@ export function useDemoPlayback({
     return () => {
       window.removeEventListener('wheel', onWheel);
       window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchmove', onTouchMove);
+      window.removeEventListener('touchend', onTouchEnd);
       window.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('scroll', onScroll);
@@ -534,6 +590,7 @@ export function useDemoPlayback({
     setScrollBounds,
     startFromSelection,
     pauseDemo,
+    completeDemo,
     resumeDemo,
     replayDemo,
     skipDemo,

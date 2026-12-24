@@ -4,6 +4,7 @@ import './globals.css';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { UserAuthProvider } from '@/components/auth/UserAuthProvider';
+import { PageTransitionProvider } from '@/components/layout/PageTransitionProvider';
 
 const hostGrotesk = localFont({
   src: [
@@ -84,7 +85,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       >
         <ThemeProvider>
           <UserAuthProvider>
-            <ErrorBoundary>{children}</ErrorBoundary>
+            <PageTransitionProvider>
+              <ErrorBoundary>{children}</ErrorBoundary>
+            </PageTransitionProvider>
           </UserAuthProvider>
         </ThemeProvider>
       </body>

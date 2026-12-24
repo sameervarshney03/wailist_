@@ -21,6 +21,7 @@ interface AuthShellProps {
   footer?: React.ReactNode;
   backHref?: string;
   backLabel?: string;
+  hideBackLink?: boolean;
   maxWidthClass?: string;
   className?: string;
 }
@@ -32,6 +33,7 @@ export function AuthShell({
   footer,
   backHref = '/',
   backLabel = 'Back to homepage',
+  hideBackLink = false,
   maxWidthClass = 'max-w-[460px]',
   className,
 }: AuthShellProps) {
@@ -75,26 +77,32 @@ export function AuthShell({
         />
       </div>
 
-      <main className="relative z-10 mx-auto flex min-h-[100svh] w-full flex-col items-center justify-center px-4 pt-24 pb-14 sm:px-6 sm:pt-28">
+      <main className="relative z-10 mx-auto flex min-h-[100dvh] w-full flex-col items-center justify-center px-4 pt-[max(5.75rem,calc(env(safe-area-inset-top)+4.75rem))] pb-[max(3.5rem,calc(env(safe-area-inset-bottom)+2.5rem))] sm:px-6 sm:pt-28">
         <div className={cn('w-full', maxWidthClass, className)}>
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <Link
-              href={backHref}
-              className="editorial-link font-body text-[14px] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{backLabel}</span>
-            </Link>
+          {(!hideBackLink || mockActive) && (
+            <div className="mb-5 flex items-center justify-between gap-3">
+              {!hideBackLink ? (
+                <Link
+                  href={backHref}
+                  className="editorial-link font-body text-[14px] text-[var(--foreground-secondary)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{backLabel}</span>
+                </Link>
+              ) : (
+                <span />
+              )}
 
-            {mockActive && (
-              <span
-                title="Development mock adapter enabled. Disabled automatically in production."
-                className="rounded-full border border-[var(--accent-amber)]/50 bg-[var(--accent-amber)]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-amber)]"
-              >
-                DEV PREVIEW
-              </span>
-            )}
-          </div>
+              {mockActive && (
+                <span
+                  title="Development mock adapter enabled. Disabled automatically in production."
+                  className="rounded-full border border-[var(--accent-amber)]/50 bg-[var(--accent-amber)]/10 px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--accent-amber)]"
+                >
+                  DEV PREVIEW
+                </span>
+              )}
+            </div>
+          )}
 
           <motion.div
             initial={reducedMotion ? false : { opacity: 0, y: 16 }}

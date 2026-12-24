@@ -19,7 +19,6 @@ import { AudienceSection } from '@/components/sections/AudienceSection';
 export function CinematicExperience() {
   const reducedMotion = useReducedMotion();
   const lenisRef = useRef<Lenis | null>(null);
-  const progressBarRef = useRef<HTMLDivElement>(null);
   const storyTrackRef = useRef<HTMLDivElement>(null);
 
   const [selectedQuestionId, setSelectedQuestionId] = useState<QuestionId>('vector-db');
@@ -59,7 +58,6 @@ export function CinematicExperience() {
 
     let rafTick: ((time: number) => void) | null = null;
     let tickerGsap: typeof import('gsap').default | null = null;
-    let topBarTrigger: import('gsap/ScrollTrigger').ScrollTrigger | null = null;
 
     const lenis = new Lenis({
       duration: 1.0,
@@ -79,23 +77,11 @@ export function CinematicExperience() {
       gsapMod.ticker.add(rafTick);
       gsapMod.ticker.lagSmoothing(0);
 
-      topBarTrigger = ScrollTrigger.create({
-        start: 0,
-        end: 'max',
-        refreshPriority: -10,
-        onUpdate: (self) => {
-          if (progressBarRef.current) {
-            progressBarRef.current.style.transform = `scaleX(${self.progress.toFixed(4)})`;
-          }
-        },
-      });
-
       ScrollTrigger.sort();
       ScrollTrigger.refresh();
     });
 
     return () => {
-      topBarTrigger?.kill();
       lenisRef.current = null;
       if (tickerGsap && rafTick) {
         tickerGsap.ticker.remove(rafTick);
@@ -128,25 +114,14 @@ export function CinematicExperience() {
     [startFromSelection]
   );
 
-  // Full autoplay continues past Stage 06 until Waitlist form; Stage 06 edge is a midpoint only
+  // Keep full autoplay running continuously past Respond → Two Ways → Problem → Capabilities → Waitlist.
+  // Playback transitions to 'completed' only when the master autoplay timeline settles at the Waitlist form.
   const handleProgressEndReached = useCallback(() => {}, []);
 
   const selectedQuestion = getDemoQuestionById(selectedQuestionId);
 
   return (
     <div className="relative bg-[var(--background)] text-[var(--foreground)]">
-      {/* Hairline top scroll progress bar */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent"
-      >
-        <div
-          ref={progressBarRef}
-          className="h-full origin-left bg-[var(--accent)]"
-          style={{ transform: 'scaleX(0)' }}
-        />
-      </div>
-
       {/* Hero with interactive silk Pattern Waves (#home) */}
       <Hero onSeeHowItWorks={() => navigateToSection('#explore')} />
 

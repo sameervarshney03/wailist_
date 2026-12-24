@@ -4,34 +4,55 @@ export const MOTION_TOKENS = {
   easeSnap: 'power3.out',
   blurMaxPx: 12,
   tiltDeg: 7,
-  scrubDesktop: 0.85,
-  staggerWord: 0.075,
+  scrubDesktop: 0.9,
+  staggerWord: 0.085,
 } as const;
 
 /**
- * Shared Framer Motion & CSS timing tokens across landing, auth, and waitlist flows.
- * Micro-interactions: 150–250ms
- * Button interactions: 200–300ms
- * Content transitions: 400–650ms
- * Page transitions: 500–750ms
- * Stagger delays: 50–100ms
+ * Shared calm, cinematic timing tokens across landing, auth, waitlist, and route transitions.
+ *
+ * Button feedback          180–250ms
+ * Hover transitions        300–400ms
+ * Text reveals             700–1000ms
+ * Heading wipes            900–1200ms
+ * Card entrances           750–1000ms
+ * Section transitions      900–1300ms
+ * SVG path drawing         1200–1800ms
+ * Scanning effects         1400–1800ms
+ * Content stagger          150–250ms
+ * Ambient animations       6–12s
+ * StarBorder rotation      5–6s
  */
 export const MOTION_DURATIONS = {
-  micro: 0.2,
+  micro: 0.22,
   button: 0.24,
-  content: 0.52,
-  page: 0.6,
-  stagger: 0.07,
+  hover: 0.35,
+  textReveal: 0.85,
+  headingWipe: 1.05,
+  cardEntrance: 0.88,
+  content: 0.82,
+  sectionTransition: 1.05,
+  svgDraw: 1.45,
+  scan: 1.6,
+  stagger: 0.18,
+  ambient: 9,
+  starRotation: 5.5,
+  pageOut: 0.28,
+  page: 0.54,
+  loaderFade: 0.24,
+  loaderBreath: 2.1,
+  progressShimmer: 1.6,
 } as const;
 
 export const MOTION_EASING = {
   standard: [0.22, 1, 0.36, 1] as const,
   smooth: [0.16, 0.84, 0.24, 1] as const,
   exit: [0.4, 0, 1, 1] as const,
+  linear: 'linear' as const,
 } as const;
 
 export const PAGE_TRANSITION_VARIANTS = {
-  initial: { opacity: 0, y: 14 },
+  initial: { opacity: 0, y: 6 },
   animate: {
     opacity: 1,
     y: 0,
@@ -39,7 +60,7 @@ export const PAGE_TRANSITION_VARIANTS = {
   },
   exit: {
     opacity: 0,
-    y: -10,
-    transition: { duration: 0.26, ease: MOTION_EASING.exit },
+    y: -5,
+    transition: { duration: MOTION_DURATIONS.pageOut, ease: MOTION_EASING.exit },
   },
 } as const;

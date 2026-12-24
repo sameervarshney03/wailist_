@@ -215,6 +215,7 @@ export function UseCasesSection() {
   const { canPinHeight } = useViewportCapabilities();
   const [hoveredCard, setHoveredCard] = useState<number | null>(null);
   const [isPinnedActive, setIsPinnedActive] = useState(false);
+  const [mobileActiveIdx, setMobileActiveIdx] = useState(0);
   const { heading, subhead, items } = USE_CASES_CONTENT;
 
   useEffect(() => {
@@ -378,8 +379,15 @@ export function UseCasesSection() {
         {/* Horizontal Carousel Viewport: Pin-driven on desktop when height fits; horizontal swipe fallback when short/zoomed/mobile */}
         <div
           ref={viewportRef}
+          onScroll={(e) => {
+            if (isPinnedActive) return;
+            const vp = e.currentTarget;
+            const cardWidth = vp.firstElementChild?.firstElementChild?.clientWidth ?? 320;
+            const idx = Math.round(vp.scrollLeft / Math.max(1, cardWidth + 20));
+            setMobileActiveIdx(Math.min(items.length - 1, Math.max(0, idx)));
+          }}
           className={cn(
-            'mt-[clamp(20px,3.6vh,44px)] pb-3',
+            'mt-[clamp(20px,3.6vh,44px)] pb-3 touch-pan-x',
             isPinnedActive
               ? 'lg:overflow-visible lg:pb-0'
               : 'overflow-x-auto snap-x snap-mandatory hide-scrollbar'
@@ -428,7 +436,7 @@ export function UseCasesSection() {
         </div>
 
         {/* Continuous horizontal scroll progress track when pinned */}
-        {isPinnedActive && (
+        {isPinnedActive ? (
           <div
             aria-hidden="true"
             className="mt-[clamp(16px,2.5vh,28px)] hidden h-[2px] w-full overflow-hidden rounded-full bg-[var(--border)] lg:block"
@@ -438,6 +446,39 @@ export function UseCasesSection() {
               className="h-full origin-left bg-[var(--accent)]"
               style={{ transform: 'scaleX(0.16)' }}
             />
+          </div>
+        ) : (
+          <div
+            className="mt-5 flex items-center justify-center gap-2 lg:hidden"
+            role="tablist"
+            aria-label="Use case slides"
+          >
+            {items.map((item, idx) => (
+              <button
+                key={item.number}
+                type="button"
+                role="tab"
+                aria-selected={mobileActiveIdx === idx}
+                aria-label={`View ${item.title}`}
+                onClick={() => {
+                  const vp = viewportRef.current;
+                  const card = vp?.querySelectorAll('article')[idx];
+                  if (vp && card) {
+                    vp.scrollTo({
+                      left: card.offsetLeft - vp.offsetLeft,
+                      behavior: reducedMotion ? 'auto' : 'smooth',
+                    });
+                    setMobileActiveIdx(idx);
+                  }
+                }}
+                className={cn(
+                  'h-1.5 cursor-pointer rounded-full transition-all duration-300',
+                  mobileActiveIdx === idx
+                    ? 'w-6 bg-[var(--accent)]'
+                    : 'w-1.5 bg-[var(--foreground-muted)]/35 hover:bg-[var(--accent)]/60'
+                )}
+              />
+            ))}
           </div>
         )}
       </div>

@@ -7,20 +7,24 @@ const THEMES = {
   dark: {
     surface: '#0c0c0f',
     text: '#fafafa',
-    track: 'rgba(255, 255, 255, 0.1)',
+    track: 'rgba(147, 197, 253, 0.2)',
     light: '#ffffff',
+    trail: '#38bdf8',
+    outerGlow: '#3b82f6',
   },
   light: {
-    surface: '#ffffff',
-    text: '#18181b',
-    track: 'rgba(24, 24, 27, 0.12)',
-    light: '#18181b',
+    surface: '#1d4ed8',
+    text: '#ffffff',
+    track: 'rgba(30, 58, 138, 0.34)',
+    light: '#ffffff',
+    trail: '#2563eb',
+    outerGlow: '#1d4ed8',
   },
 };
 
 const HOVERS = ['lap', 'brighten', 'reveal', 'none'];
 const BLEED = 48;
-const LAP = 0.9;
+const LAP = 1.05;
 const TAU = Math.PI * 2;
 const WHITE = [255, 255, 255];
 
@@ -126,6 +130,98 @@ const project = (shape, px, py) => {
   return found;
 };
 
+/**
+ * Draws a crisp four-point star with elongated horizontal/vertical rays,
+ * a bright white luminous core, and a clean blue outer bloom (never a dark dot).
+ */
+const drawFourPointStar = (ctx, x, y, outerRgb, trailRgb, intensity, twinkle, glowAmount, thickness, isLight) => {
+  const pulse = clamp(intensity * (0.9 + 0.16 * twinkle), 0, 1.4);
+  if (pulse <= 0.01) return;
+
+  const bloomRadius = 15 + 8 * glowAmount; // 14-23px soft blue outer bloom
+
+  // 1. Soft cobalt / icy-blue outer halo (zero dark muddy shadows)
+  const halo = ctx.createRadialGradient(x, y, 0, x, y, bloomRadius);
+  halo.addColorStop(0, rgba(outerRgb, (isLight ? 0.65 : 0.56) * pulse));
+  halo.addColorStop(0.32, rgba(trailRgb, (isLight ? 0.34 : 0.28) * pulse));
+  halo.addColorStop(0.68, rgba(outerRgb, 0.09 * pulse));
+  halo.addColorStop(1, rgba(outerRgb, 0));
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(x, y, bloomRadius, 0, TAU);
+  ctx.fill();
+
+  // 2. Subtle elongated horizontal & vertical light rays
+  const raySpan = (10 + 4.5 * glowAmount) * (0.88 + 0.16 * twinkle);
+  const rayThickness = Math.max(0.95, thickness * 0.62);
+
+  const hGrad = ctx.createLinearGradient(x - raySpan, y, x + raySpan, y);
+  hGrad.addColorStop(0, rgba(trailRgb, 0));
+  hGrad.addColorStop(0.28, rgba(trailRgb, 0.5 * pulse));
+  hGrad.addColorStop(0.5, rgba(WHITE, Math.min(1, 0.98 * pulse)));
+  hGrad.addColorStop(0.72, rgba(trailRgb, 0.5 * pulse));
+  hGrad.addColorStop(1, rgba(trailRgb, 0));
+  ctx.strokeStyle = hGrad;
+  ctx.lineWidth = rayThickness;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x - raySpan, y);
+  ctx.lineTo(x + raySpan, y);
+  ctx.stroke();
+
+  const vGrad = ctx.createLinearGradient(x, y - raySpan, x, y + raySpan);
+  vGrad.addColorStop(0, rgba(trailRgb, 0));
+  vGrad.addColorStop(0.28, rgba(trailRgb, 0.5 * pulse));
+  vGrad.addColorStop(0.5, rgba(WHITE, Math.min(1, 0.98 * pulse)));
+  vGrad.addColorStop(0.72, rgba(trailRgb, 0.5 * pulse));
+  vGrad.addColorStop(1, rgba(trailRgb, 0));
+  ctx.strokeStyle = vGrad;
+  ctx.beginPath();
+  ctx.moveTo(x, y - raySpan);
+  ctx.lineTo(x, y + raySpan);
+  ctx.stroke();
+
+  // 3. Crisp concave 4-point star silhouette (10-14px tip-to-tip)
+  const arm = (5.4 + 1.8 * glowAmount) * (0.9 + 0.12 * twinkle);
+  const waist = arm * 0.24;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.moveTo(0, -arm);
+  ctx.quadraticCurveTo(waist * 0.5, -waist * 0.5, arm, 0);
+  ctx.quadraticCurveTo(waist * 0.5, waist * 0.5, 0, arm);
+  ctx.quadraticCurveTo(-waist * 0.5, waist * 0.5, -arm, 0);
+  ctx.quadraticCurveTo(-waist * 0.5, -waist * 0.5, 0, -arm);
+  ctx.closePath();
+
+  const starFill = ctx.createRadialGradient(0, 0, 0, 0, 0, arm);
+  starFill.addColorStop(0, rgba(WHITE, 1));
+  starFill.addColorStop(0.45, rgba(WHITE, 0.94));
+  starFill.addColorStop(1, rgba(isLight ? trailRgb : WHITE, 0.72));
+  ctx.fillStyle = starFill;
+  ctx.fill();
+
+  // Thin crisp blue rim around star in light mode for razor contrast against pale canvas
+  if (isLight) {
+    ctx.strokeStyle = rgba(outerRgb, 0.42 * pulse);
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // 4. Luminous white inner core (3-4px diameter)
+  const coreRadius = 2.0 + 0.5 * glowAmount;
+  const coreGrad = ctx.createRadialGradient(x, y, 0, x, y, coreRadius * 1.45);
+  coreGrad.addColorStop(0, rgba(WHITE, 1));
+  coreGrad.addColorStop(0.65, rgba(WHITE, 0.95));
+  coreGrad.addColorStop(1, rgba(trailRgb, 0));
+  ctx.fillStyle = coreGrad;
+  ctx.beginPath();
+  ctx.arc(x, y, coreRadius * 1.45, 0, TAU);
+  ctx.fill();
+};
+
 const StarBorder = ({
   as: Component = 'button',
   children,
@@ -134,15 +230,15 @@ const StarBorder = ({
   color = undefined,
   trailColor = undefined,
   outerGlowColor = undefined,
-  duration = 4,
-  thickness = 1,
-  radius = 12,
-  trailLength = 0.3,
+  duration = 5.5,
+  thickness = 1.75,
+  radius = 14,
+  trailLength = 0.22,
   stars = 1,
-  glow = 0.6,
+  glow = 0.85,
   sparkle = false,
   direction = 'clockwise',
-  hover = 'lap',
+  hover = 'brighten',
   clickPulse = true,
   theme = 'dark',
   backgroundColor = undefined,
@@ -154,21 +250,20 @@ const StarBorder = ({
   const canvasRef = useRef(null);
   const wakeRef = useRef(null);
   const palette = THEMES[theme] ?? THEMES.dark;
-  const light = color ?? palette.light;
   const settings = {
     light: theme === 'light',
-    color: light,
-    trailColor: trailColor ?? light,
-    outerGlowColor: outerGlowColor ?? null,
-    duration: Math.max(0.3, duration),
-    thickness: Math.max(0.5, thickness),
+    color: color ?? palette.light,
+    trailColor: trailColor ?? palette.trail,
+    outerGlowColor: outerGlowColor ?? palette.outerGlow,
+    duration: Math.max(0.5, duration),
+    thickness: clamp(thickness, 1, 3),
     radius: Math.max(0, radius),
-    trailLength: clamp(trailLength, 0, 1),
-    stars: clamp(Math.round(stars), 1, 6),
-    glow: clamp(glow, 0, 1),
+    trailLength: clamp(trailLength, 0.08, 0.45),
+    stars: clamp(Math.round(stars), 1, 4),
+    glow: clamp(glow, 0, 1.2),
     sparkle,
     direction: direction === 'counterclockwise' ? -1 : 1,
-    hover: HOVERS.includes(hover) ? hover : 'lap',
+    hover: HOVERS.includes(hover) ? hover : 'brighten',
     clickPulse,
   };
   const settingsRef = useRef(settings);
@@ -195,10 +290,9 @@ const StarBorder = ({
       motion: 0,
       lap: -1,
       time: 0,
-      reveal: 0,
+      reveal: 1,
       boost: 0,
       flash: 0,
-      emit: 0,
       hovered: false,
       focused: false,
       pointerX: 0,
@@ -206,13 +300,12 @@ const StarBorder = ({
       visible: true,
     };
     const pulses = [];
-    const dust = [];
-    const colors = { key: '', head: WHITE, tail: WHITE, outer: null };
+    const colors = { key: '', head: WHITE, tail: WHITE, outer: WHITE };
     let raf = 0;
     let last = performance.now();
     let alive = true;
-
     let resizePending = false;
+
     const applyMeasure = () => {
       state.width = root.offsetWidth;
       state.height = root.offsetHeight;
@@ -240,7 +333,7 @@ const StarBorder = ({
         s.radius - s.thickness / 2
       );
 
-    const stroke = (x1, y1, x2, y2, width, strokeStyle) => {
+    const strokeSeg = (x1, y1, x2, y2, width, strokeStyle) => {
       ctx.lineWidth = width;
       ctx.strokeStyle = strokeStyle;
       ctx.beginPath();
@@ -249,131 +342,72 @@ const StarBorder = ({
       ctx.stroke();
     };
 
-    const drawTrail = (s, shape, head, length, sign, intensity, tip = true) => {
-      if (length < 0.5 || intensity <= 0) return;
-      const steps = clamp(Math.ceil(length / 2), 2, 90);
+    const drawTrail = (s, shape, head, length, sign, intensity) => {
+      if (length < 1 || intensity <= 0) return;
+      const steps = clamp(Math.ceil(length / 2.2), 4, 96);
       pointAt(shape, head, point);
       let px = point.x;
       let py = point.y;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
       for (let i = 1; i <= steps; i++) {
         pointAt(shape, head - sign * length * (i / steps), point);
         const u = 1 - (i - 0.5) / steps;
         const fade = u * u * intensity;
-        let tone = mix(colors.tail, colors.head, u);
-        if (!s.light) tone = mix(tone, WHITE, u ** 6 * 0.65);
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        // Outer blue bloom stroke when outerGlowColor is specified (ensures contrast on blue buttons in light mode)
-        if (colors.outer) {
-          stroke(px, py, point.x, point.y, 4 + 10 * s.glow, rgba(colors.outer, fade * 0.34 * s.glow));
-        }
-        ctx.lineCap = tip && i === 1 ? 'round' : 'butt';
-        stroke(px, py, point.x, point.y, 2 + 6 * s.glow, rgba(tone, fade * (s.light ? 0.16 : 0.28) * s.glow));
-        stroke(px, py, point.x, point.y, s.thickness, rgba(tone, Math.min(1, fade * 1.15)));
+
+        // Clean electric-blue / cobalt outer ribbon (no black shadow)
+        strokeSeg(
+          px,
+          py,
+          point.x,
+          point.y,
+          s.thickness + 4.5 * s.glow,
+          rgba(colors.outer, fade * (s.light ? 0.34 : 0.26) * s.glow)
+        );
+
+        // Saturated electric blue / cyan mid trail transitioning smoothly to bright white near the star head
+        const midColor = mix(colors.tail, WHITE, Math.pow(u, 4.5) * 0.92);
+        strokeSeg(
+          px,
+          py,
+          point.x,
+          point.y,
+          s.thickness + (u > 0.72 ? 0.55 : 0),
+          rgba(midColor, clamp(fade * (s.light ? 1.1 : 1.05), 0, 1))
+        );
+
         px = point.x;
         py = point.y;
       }
     };
 
-    const drawHead = (s, x, y, intensity, twinkle) => {
-      if (intensity <= 0) return;
-      const tone = colors.head;
-      const reach = (14 + 42 * s.glow) * (s.light ? 0.78 : 1);
-      // Optional colored outer halo (e.g. #2563EB on light-mode blue buttons) drawn under the white star core
-      if (colors.outer) {
-        const outerReach = reach * 1.18;
-        const outerBloom = ctx.createRadialGradient(x, y, 0, x, y, outerReach);
-        const outerStrength = 0.56 * s.glow * intensity;
-        outerBloom.addColorStop(0, rgba(colors.outer, outerStrength));
-        outerBloom.addColorStop(0.28, rgba(colors.outer, outerStrength * 0.48));
-        outerBloom.addColorStop(0.65, rgba(colors.outer, outerStrength * 0.14));
-        outerBloom.addColorStop(1, rgba(colors.outer, 0));
-        ctx.fillStyle = outerBloom;
-        ctx.fillRect(x - outerReach, y - outerReach, outerReach * 2, outerReach * 2);
-      }
-      const bloom = ctx.createRadialGradient(x, y, 0, x, y, reach);
-      const strength = (s.light ? 0.22 : 0.52) * s.glow * intensity;
-      bloom.addColorStop(0, rgba(tone, strength));
-      bloom.addColorStop(0.22, rgba(tone, strength * 0.46));
-      bloom.addColorStop(0.55, rgba(tone, strength * 0.12));
-      bloom.addColorStop(1, rgba(tone, 0));
-      ctx.fillStyle = bloom;
-      ctx.fillRect(x - reach, y - reach, reach * 2, reach * 2);
-      // Always render a crisp bright core point so the travelling star reads clearly without hovering
-      const coreSize = 1.6 + s.thickness * 0.9;
-      const coreDot = ctx.createRadialGradient(x, y, 0, x, y, coreSize * 2.2);
-      coreDot.addColorStop(0, rgba(WHITE, Math.min(1, intensity)));
-      coreDot.addColorStop(0.42, rgba(tone, Math.min(1, intensity * 0.88)));
-      coreDot.addColorStop(1, rgba(tone, 0));
-      ctx.fillStyle = coreDot;
-      ctx.beginPath();
-      ctx.arc(x, y, coreSize * 2.2, 0, TAU);
-      ctx.fill();
-      if (!s.sparkle) return;
-
-      const size = (1 + s.thickness * 0.6) * (s.light ? 0.85 : 1);
-      const core = ctx.createRadialGradient(x, y, 0, x, y, size * 2.2);
-      core.addColorStop(0, rgba(s.light ? tone : WHITE, intensity));
-      core.addColorStop(s.light ? 0.3 : 0.4, rgba(s.light ? tone : mix(tone, WHITE, 0.5), intensity * 0.9));
-      core.addColorStop(s.light ? 0.55 : 1, rgba(tone, s.light ? intensity * 0.12 : 0));
-      core.addColorStop(1, rgba(tone, 0));
-      ctx.fillStyle = core;
-      ctx.beginPath();
-      ctx.arc(x, y, size * 2.2, 0, TAU);
-      ctx.fill();
-
-      const spike = (3 + 4 * s.glow + s.thickness * 1.5) * twinkle;
-      const center = s.light ? tone : WHITE;
-      const horizontal = ctx.createLinearGradient(x - spike, y, x + spike, y);
-      horizontal.addColorStop(0, rgba(tone, 0));
-      horizontal.addColorStop(0.5, rgba(center, intensity * 0.95));
-      horizontal.addColorStop(1, rgba(tone, 0));
-      stroke(x - spike, y, x + spike, y, s.light ? 0.75 : 1, horizontal);
-      const vertical = ctx.createLinearGradient(x, y - spike, x, y + spike);
-      vertical.addColorStop(0, rgba(tone, 0));
-      vertical.addColorStop(0.5, rgba(center, intensity * 0.95));
-      vertical.addColorStop(1, rgba(tone, 0));
-      stroke(x, y - spike, x, y + spike, s.light ? 0.75 : 1, vertical);
-    };
-
-    const spawnDust = (x, y, nx, ny, speed) => {
-      if (dust.length > 48) return;
-      const push = 3 + Math.random() * 10;
-      const drift = (Math.random() - 0.5) * 8;
-      dust.push({
-        x: x + nx * (Math.random() * 3 - 1),
-        y: y + ny * (Math.random() * 3 - 1),
-        vx: nx * push - ny * drift - speed * -ny * 0.04,
-        vy: ny * push + nx * drift - speed * nx * 0.04,
-        age: 0,
-        life: 0.35 + Math.random() * 0.5,
-        size: 0.45 + Math.random() * 0.7,
-        seed: Math.random() * TAU,
-      });
-    };
-
     const draw = (base, shape) => {
-      const s = state.boost > 0.001 ? { ...base, glow: Math.min(1.5, base.glow + 0.4 * state.boost) } : base;
+      const s =
+        state.boost > 0.001
+          ? { ...base, glow: Math.min(1.3, base.glow + 0.32 * state.boost) }
+          : base;
+
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       if (state.width < 2 || state.height < 2) return;
+
       const offset = (BLEED + s.thickness / 2) * state.dpr;
       ctx.setTransform(state.dpr, 0, 0, state.dpr, offset, offset);
-      ctx.globalCompositeOperation = colors.outer ? 'source-over' : s.light ? 'source-over' : 'lighter';
-      ctx.lineCap = 'butt';
+      // Use source-over in both themes for razor-sharp white cores and crisp cobalt/cyan trails
+      ctx.globalCompositeOperation = 'source-over';
 
       const total = shape.total;
       const spacing = total / s.stars;
-      const speed = Math.abs(state.motion);
-      const sign = state.motion >= 0 ? 1 : -1;
-      const span = s.trailLength * s.duration;
-      const length = Math.min(speed * span, spacing * 0.92, total * 0.6);
-      const intensity = state.reveal * (1 + 0.4 * state.boost + 0.6 * state.flash);
+      const sign = s.direction;
+      const trailLen = total * s.trailLength;
+      const intensity = state.reveal * (1 + 0.28 * state.boost + 0.45 * state.flash);
 
-      const ring = state.flash * (s.light ? 0.18 : 0.32) + state.boost * state.reveal * (s.light ? 0.07 : 0.12);
-      if (ring > 0.005) {
-        ctx.lineWidth = s.thickness + 2 * s.glow;
-        ctx.strokeStyle = rgba(colors.head, ring);
+      // Subtle restrained pulse ring on click
+      const ring = state.flash * (s.light ? 0.3 : 0.28);
+      if (ring > 0.01) {
+        ctx.lineWidth = s.thickness + 1.5;
+        ctx.strokeStyle = rgba(colors.outer, ring);
         ctx.beginPath();
         ctx.roundRect(
           0,
@@ -385,46 +419,42 @@ const StarBorder = ({
         ctx.stroke();
       }
 
-      const still = clamp(1 - speed / Math.max(1, (total / s.duration) * 0.6), 0, 1) * Math.min(1, intensity);
-      const rest = (10 + 14 * s.glow + s.thickness * 2) * still;
+      // Draw fading perimeter trail behind each star
       for (let i = 0; i < s.stars; i++) {
         const head = state.phase + i * spacing;
-        drawTrail(s, shape, head, length, sign, Math.min(1, intensity));
-        if (still > 0.01) {
-          drawTrail(s, shape, head, rest, 1, still, false);
-          drawTrail(s, shape, head, rest, -1, still, false);
-        }
+        drawTrail(s, shape, head, Math.min(trailLen, spacing * 0.85), sign, Math.min(1.15, intensity));
       }
 
+      // Expanding click pulse wave
       pulses.forEach((pulse) => {
-        const progress = pulse.age / 0.65;
+        const progress = pulse.age / 0.62;
         const fade = (1 - progress) ** 2;
-        const travel = (total / 2) * (1 - (1 - Math.min(1, pulse.age / 0.5)) ** 2);
-        const tail = Math.min(travel, total * 0.16);
+        const travel = (total / 2) * (1 - (1 - Math.min(1, pulse.age / 0.48)) ** 2);
+        const tail = Math.min(travel, total * 0.14);
         [1, -1].forEach((way) => {
           const front = pulse.origin + way * travel;
-          drawTrail(s, shape, front, tail, way, fade);
-          pointAt(shape, front, point);
-          drawHead(s, point.x, point.y, fade * 0.8, 0.8);
+          drawTrail(s, shape, front, tail, way, fade * 0.72);
         });
       });
 
+      // Draw shining four-point star on top of trail head
       for (let i = 0; i < s.stars; i++) {
         pointAt(shape, state.phase + i * spacing, point);
-        const twinkle = 0.82 + 0.18 * Math.sin(state.time * 6.1 + i * 2.3) * Math.sin(state.time * 2.7 + i);
-        drawHead(s, point.x, point.y, Math.min(1.3, intensity), twinkle);
+        const twinkle =
+          0.5 + 0.5 * Math.sin(state.time * 3.8 + i * 2.1) * Math.sin(state.time * 1.9 + i);
+        drawFourPointStar(
+          ctx,
+          point.x,
+          point.y,
+          colors.outer,
+          colors.tail,
+          intensity,
+          twinkle,
+          s.glow,
+          s.thickness,
+          s.light
+        );
       }
-
-      dust.forEach((mote) => {
-        const left = 1 - mote.age / mote.life;
-        const shimmer = 0.45 + 0.55 * Math.sin(state.time * 20 + mote.seed);
-        const alpha = left * shimmer * state.reveal * (s.light ? 0.35 : 0.9);
-        if (alpha <= 0.01) return;
-        ctx.fillStyle = rgba(s.light ? colors.head : mix(colors.tail, WHITE, 0.6), alpha);
-        ctx.beginPath();
-        ctx.arc(mote.x, mote.y, mote.size * (0.6 + 0.4 * left), 0, TAU);
-        ctx.fill();
-      });
     };
 
     const frame = (now) => {
@@ -434,32 +464,32 @@ const StarBorder = ({
         applyMeasure();
       }
       if (!alive) return;
+
       const s = settingsRef.current;
       const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
       last = now;
       state.time += dt;
 
-      const key = `${s.color}|${s.trailColor}|${s.outerGlowColor ?? ''}`;
+      const key = `${s.color}|${s.trailColor}|${s.outerGlowColor}`;
       if (key !== colors.key) {
         colors.key = key;
         colors.head = toRgb(s.color);
         colors.tail = toRgb(s.trailColor);
-        colors.outer = s.outerGlowColor ? toRgb(s.outerGlowColor) : null;
+        colors.outer = toRgb(s.outerGlowColor);
       }
 
       const shape = shapeFor(s);
       const total = shape.total;
-      const spacing = total / s.stars;
       const engaged = state.hovered || state.focused;
       const cruise = reduce ? 0 : (s.direction * total) / s.duration;
 
       const revealTarget = s.hover === 'reveal' && !engaged ? 0 : 1;
-      state.reveal += (revealTarget - state.reveal) * (1 - Math.exp(-dt / (revealTarget > state.reveal ? 0.16 : 0.45)));
-      const boostTarget = s.hover === 'brighten' && engaged ? 1 : 0;
-      state.boost += (boostTarget - state.boost) * (1 - Math.exp(-dt / (boostTarget > state.boost ? 0.18 : 0.5)));
-      state.flash *= Math.exp(-dt / 0.22);
+      state.reveal += (revealTarget - state.reveal) * (1 - Math.exp(-dt / 0.22));
+      const boostTarget = engaged && s.hover !== 'none' ? 1 : 0;
+      state.boost += (boostTarget - state.boost) * (1 - Math.exp(-dt / 0.22));
+      state.flash *= Math.exp(-dt / 0.28);
 
-      state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / 0.45));
+      state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / 0.35));
       let extra = 0;
       if (state.lap >= 0) {
         const before = ease(Math.min(1, state.lap / LAP));
@@ -470,27 +500,9 @@ const StarBorder = ({
       state.motion = state.velocity + extra / dt;
       state.phase = wrap(state.phase + state.velocity * dt + extra, total);
 
-      const pace = Math.abs(state.motion) / Math.max(1, Math.abs(total / s.duration));
-      if (s.sparkle && !reduce && state.reveal > 0.05) {
-        state.emit += dt * (2 + 6 * Math.min(2, pace)) * s.stars;
-        while (state.emit > 1) {
-          state.emit -= 1;
-          pointAt(shape, state.phase + Math.floor(Math.random() * s.stars) * spacing, point);
-          spawnDust(point.x, point.y, point.nx, point.ny, state.motion);
-        }
-      }
-      for (let i = dust.length - 1; i >= 0; i--) {
-        const mote = dust[i];
-        mote.age += dt;
-        mote.x += mote.vx * dt;
-        mote.y += mote.vy * dt;
-        mote.vx *= Math.exp(-dt * 2.2);
-        mote.vy *= Math.exp(-dt * 2.2);
-        if (mote.age >= mote.life) dust.splice(i, 1);
-      }
       for (let i = pulses.length - 1; i >= 0; i--) {
         pulses[i].age += dt;
-        if (pulses[i].age >= 0.65) pulses.splice(i, 1);
+        if (pulses[i].age >= 0.62) pulses.splice(i, 1);
       }
 
       draw(s, shape);
@@ -499,11 +511,12 @@ const StarBorder = ({
         Math.abs(revealTarget - state.reveal) > 0.002 ||
         Math.abs(boostTarget - state.boost) > 0.002 ||
         state.flash > 0.01 ||
-        pulses.length > 0 ||
-        dust.length > 0;
+        pulses.length > 0;
       const moving = Math.abs(state.motion) > 0.05 || cruise !== 0 || state.lap >= 0;
       const showing = state.reveal > 0.002 || revealTarget > 0;
-      if (state.visible && (settling || (moving && showing) || state.hovered)) raf = requestAnimationFrame(frame);
+      if (state.visible && (settling || (moving && showing) || state.hovered)) {
+        raf = requestAnimationFrame(frame);
+      }
     };
 
     const wake = () => {
@@ -519,7 +532,6 @@ const StarBorder = ({
       state.hovered = true;
       if (s.hover === 'reveal' && state.reveal < 0.15) {
         state.phase = project(shapeFor(s), state.pointerX - s.thickness / 2, state.pointerY - s.thickness / 2);
-        state.velocity = 0;
       }
       if (s.hover === 'lap' && state.lap < 0 && !reduce) state.lap = 0;
       wake();
@@ -531,8 +543,8 @@ const StarBorder = ({
     const pulse = (origin) => {
       if (!settingsRef.current.clickPulse) return;
       pulses.push({ origin, age: 0 });
-      if (pulses.length > 4) pulses.shift();
-      state.flash = 1;
+      if (pulses.length > 3) pulses.shift();
+      state.flash = 0.9;
       wake();
     };
     const onDown = (event) => {
@@ -546,7 +558,6 @@ const StarBorder = ({
     };
     const onFocus = () => {
       state.focused = root.matches(':focus-visible');
-      if (state.focused && settingsRef.current.hover === 'lap' && state.lap < 0 && !reduce) state.lap = 0;
       wake();
     };
     const onBlur = () => {

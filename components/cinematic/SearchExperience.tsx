@@ -8,7 +8,6 @@ import {
   ExternalLink,
   FileText,
   Globe,
-  Layers,
   Search,
   Sparkles,
 } from 'lucide-react';
@@ -22,6 +21,7 @@ import { useViewportCapabilities } from '@/hooks/useViewportCapabilities';
 import type { PlaybackMode } from '@/hooks/useDemoPlayback';
 import { ExperienceProgress } from './ExperienceProgress';
 import { PlaybackControls } from './PlaybackControls';
+import { DiscoverRetrieveStage } from './DiscoverRetrieveStage';
 import { BorderGlow } from '@/components/ui/BorderGlow';
 import { SpecularButton } from '@/components/ui/SpecularButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
@@ -61,11 +61,11 @@ interface SearchExperienceProps {
 
 const STAGE_BOUNDS = [
   { start: 0.0, end: 0.14, jump: 0.06 },
-  { start: 0.14, end: 0.30, jump: 0.22 },
-  { start: 0.30, end: 0.47, jump: 0.38 },
-  { start: 0.47, end: 0.65, jump: 0.56 },
-  { start: 0.65, end: 0.82, jump: 0.73 },
-  { start: 0.82, end: 1.0, jump: 0.96 },
+  { start: 0.14, end: 0.285, jump: 0.22 },
+  { start: 0.285, end: 0.44, jump: 0.36 },
+  { start: 0.44, end: 0.662, jump: 0.632 },
+  { start: 0.662, end: 0.818, jump: 0.775 },
+  { start: 0.818, end: 1.0, jump: 0.96 },
 ] as const;
 
 function getStageIndex(progress: number): number {
@@ -210,7 +210,13 @@ export function SearchExperience({
           import('gsap/ScrollTrigger'),
         ]);
         if (!mounted) return;
-        gsap.registerPlugin(ScrollTrigger);
+        // Wait for fonts so measured arena bounds & text heights are exact
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
+      if (!mounted) return;
+
+      gsap.registerPlugin(ScrollTrigger);
         mCtx = gsap.context(() => {
           const cards = gsap.utils.toArray<HTMLElement>('.mobile-stage-card');
           cards.forEach((card, i) => {
@@ -258,6 +264,12 @@ export function SearchExperience({
         import('gsap'),
         import('gsap/ScrollTrigger'),
       ]);
+      if (!mounted) return;
+
+      // Wait for fonts so measured arena bounds & text heights are exact
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
       if (!mounted) return;
 
       gsap.registerPlugin(ScrollTrigger);
@@ -376,120 +388,153 @@ export function SearchExperience({
             0.274
           );
 
-        // SCENE 03 — DISCOVER (0.29 -> 0.47): Search results emerge from alternating left & right directions
-        tl.fromTo(
-          '.stage-layer-2',
-          { opacity: 0, y: 18, scale: 0.96, filter: 'blur(5px)' },
-          { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.05, ease: 'power3.out' },
-          0.29
+        // ══════════════════════════════════════════════════════════════════════════
+        // SCENES 03 → 04 — BALANCED 2×2 DISCOVER → NON-COLLIDING RETRIEVE → RANK (0.285 -> 0.648)
+        // Strict complementary clip-path masking — ZERO ghost text, ZERO duplicate headings!
+        // ══════════════════════════════════════════════════════════════════════════
+        const arenaEl = stage.querySelector<HTMLElement>('.dr-arena');
+        const doc0El = stage.querySelector<HTMLElement>('.dr-doc-0');
+        const arenaW = arenaEl?.offsetWidth ?? 940;
+        const arenaH = arenaEl?.offsetHeight ?? 380;
+        const smallW = Math.min(390, Math.max(250, arenaW * 0.44));
+        const wideW = Math.min(880, Math.max(540, arenaW * 0.94));
+        // Compact tight 2×2 horizontal spacing with guaranteed safe gap between columns
+        const colOffsetX = smallW * 0.5 + 14;
+        // Measured doc height guarantees zero collision with heading or neighbor rows
+        const estDocH = Math.max(88, Math.min(118, doc0El?.offsetHeight || 104));
+        const gridRowY = Math.min(arenaH * 0.25, estDocH * 0.5 + 14);
+        // Retrieve 3 separated rows with consistent 16–20px vertical gaps
+        const rowGap = Math.min(arenaH * 0.33, estDocH + 18);
+        const rowY = [-rowGap, 0, rowGap];
+
+        gsap.set('.stage-dr-layer', { opacity: 0 });
+        gsap.set('.dr-heading-discover', { opacity: 1, y: 0 });
+        gsap.set('.dr-heading-retrieve', { opacity: 0, y: 8 });
+        gsap.set('.dr-focus-glow', { opacity: 0, scale: 0.9 });
+        gsap.set('.dr-doc', { xPercent: -50, yPercent: -50, width: smallW });
+        gsap.set('.dr-doc-shell', { opacity: 1, clipPath: 'inset(0% 0% 0% 0%)' });
+        gsap.set('.dr-extract', { clipPath: 'inset(0% 100% 0% 0%)' });
+        gsap.set('.dr-traffic-dots', { opacity: 1, width: 'auto' });
+        gsap.set('.dr-skeleton', { opacity: 1, height: 'auto' });
+        gsap.set('.dr-slices', { opacity: 0 });
+        gsap.set('.dr-scan-edge', { left: '0%', opacity: 0 });
+
+        // Balanced 2×2 entry from modest offsets (never crosses above the heading!)
+        gsap.set('.dr-doc-0', { x: -colOffsetX - 36, y: -gridRowY + 20, z: -80, rotationZ: -3, rotationY: 3, scale: 0.9, opacity: 0 });
+        gsap.set('.dr-doc-1', { x: colOffsetX + 36, y: -gridRowY + 20, z: -90, rotationZ: 3, rotationY: -3, scale: 0.9, opacity: 0 });
+        gsap.set('.dr-doc-2', { x: -colOffsetX - 36, y: gridRowY + 28, z: -100, rotationZ: -2.5, rotationY: 2.5, scale: 0.88, opacity: 0 });
+        gsap.set('.dr-doc-3', { x: colOffsetX + 36, y: gridRowY + 28, z: -110, rotationZ: 2.8, rotationY: -2.5, scale: 0.88, opacity: 0 });
+
+        tl.to('.stage-dr-layer', { opacity: 1, duration: 0.018, ease: 'power2.out' }, 0.285);
+
+        // 0.288–0.38: Balanced 2×2 Floating Browser Gallery (zero collisions, crisp readability)
+        tl.to(
+          '.dr-doc-0',
+          { x: -colOffsetX, y: -gridRowY, z: 16, rotationZ: -1.2, rotationY: 1.5, scale: 1, opacity: 1, duration: 0.064, ease: 'power2.out' },
+          0.288
         )
-          .fromTo(
-            '.stage3-result-left',
-            { x: -46, scale: 0.96, opacity: 0, filter: 'blur(4px)' },
-            { x: 0, scale: 1, opacity: 1, filter: 'blur(0px)', stagger: 0.025, duration: 0.06, ease: 'power3.out' },
-            0.31
-          )
-          .fromTo(
-            '.stage3-result-right',
-            { x: 46, scale: 0.96, opacity: 0, filter: 'blur(4px)' },
-            { x: 0, scale: 1, opacity: 1, filter: 'blur(0px)', stagger: 0.025, duration: 0.06, ease: 'power3.out' },
-            0.32
+          .to(
+            '.dr-doc-1',
+            { x: colOffsetX, y: -gridRowY, z: 22, rotationZ: 1.4, rotationY: -1.5, scale: 1, opacity: 1, duration: 0.064, ease: 'power2.out' },
+            0.298
           )
           .to(
-            '.stage3-result-drop',
-            { opacity: 0.5, scale: 0.97, duration: 0.04, ease: 'power2.inOut' },
-            0.405
+            '.dr-doc-2',
+            { x: -colOffsetX, y: gridRowY, z: 14, rotationZ: -1, rotationY: 1.2, scale: 1, opacity: 1, duration: 0.064, ease: 'power2.out' },
+            0.308
           )
           .to(
-            '.stage-layer-2',
-            { opacity: 0, y: -18, scale: 0.96, filter: 'blur(5px)', duration: 0.05, ease: 'power2.inOut' },
-            0.445
+            '.dr-doc-3',
+            { x: colOffsetX, y: gridRowY, z: 8, rotationZ: 1.2, rotationY: -1.2, scale: 0.96, opacity: 0.92, duration: 0.064, ease: 'power2.out' },
+            0.318
           );
 
-        // SCENE 04 — RETRIEVE (0.46 -> 0.65): Perspective stack spread & relevant passages separate forward
-        tl.fromTo(
-          '.stage-layer-3',
-          { opacity: 0, scale: 0.96, filter: 'blur(5px)' },
-          { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 0.05, ease: 'power3.out' },
-          0.46
-        )
-          .fromTo(
-            '.stage4-doc-card',
-            {
-              yPercent: (i: number) => (i === 0 ? 36 : i === 1 ? -18 : -72),
-              scale: (i: number) => 1 - i * 0.04,
-              rotateX: (i: number) => 4 + i * 2.5,
-              opacity: (i: number) => 0.88 - i * 0.14,
-            },
-            {
-              yPercent: 0,
-              scale: 1,
-              rotateX: 0,
-              opacity: 1,
-              stagger: 0.018,
-              duration: 0.075,
-              ease: 'power2.inOut',
-            },
-            0.475
-          )
-          .to(
-            '.stage4-noise-slice',
-            { opacity: 0.3, scale: 0.96, filter: 'blur(1px)', duration: 0.055, ease: 'power2.inOut' },
-            0.545
-          )
-          .to(
-            '.stage4-kept-slice',
-            { y: -3, scale: 1.025, duration: 0.055, ease: 'power3.out' },
-            0.545
-          )
-          .to(
-            '.stage-layer-3',
-            { opacity: 0, y: -18, scale: 0.96, filter: 'blur(5px)', duration: 0.05, ease: 'power2.inOut' },
-            0.625
-          );
+        // 0.38–0.415: Clean Readable Gallery Hold + Subtle Illumination
+        tl.to('.dr-focus-glow', { opacity: 0.55, scale: 1.04, duration: 0.032, ease: 'power2.inOut' }, 0.38)
+          .to('.dr-edge-glow-0, .dr-edge-glow-1, .dr-edge-glow-2', { opacity: 1, duration: 0.025 }, 0.382)
+          .to('.dr-doc-3', { opacity: 0.45, scale: 0.9, duration: 0.028, ease: 'power2.inOut' }, 0.388);
 
-        // SCENE 05 — RANK (0.64 -> 0.82): Cards smoothly rearrange by relevance & signal bars expand
+        // Phase A (0.415–0.436): Fade 4th candidate away & straighten docs 0–2
+        tl.to('.dr-doc-3', { opacity: 0, scale: 0.82, y: gridRowY + 24, duration: 0.024, ease: 'power2.in' }, 0.415)
+          .to('.dr-doc-0, .dr-doc-1, .dr-doc-2', { rotationZ: 0, rotationY: 0, rotationX: 0, z: 0, scale: 0.97, duration: 0.022, ease: 'power2.inOut' }, 0.416)
+          .to('.dr-heading-discover', { opacity: 0, y: -6, duration: 0.018, ease: 'power2.in' }, 0.422)
+          .to('.dr-heading-retrieve', { opacity: 1, y: 0, duration: 0.022, ease: 'power2.out' }, 0.442);
+
+        // Phase B (0.438–0.468): Move Docs 0–2 cleanly into 3 separated vertical rows (NO crossing paths!)
+        tl.to('.dr-doc-0', { x: 0, y: rowY[0], duration: 0.028, ease: 'power2.inOut' }, 0.438)
+          .to('.dr-doc-1', { x: 0, y: rowY[1], duration: 0.028, ease: 'power2.inOut' }, 0.442)
+          .to('.dr-doc-2', { x: 0, y: rowY[2], duration: 0.028, ease: 'power2.inOut' }, 0.446)
+          .to('.dr-skeleton', { opacity: 0, height: 0, duration: 0.018 }, 0.446)
+          .to('.dr-traffic-dots', { opacity: 0, width: 0, duration: 0.018 }, 0.446);
+
+        // Phase C (0.468–0.496): Expand width into 3 full horizontal rows ONLY after vertical separation
+        tl.to('.dr-doc-0, .dr-doc-1, .dr-doc-2', { width: wideW, scale: 1, duration: 0.028, ease: 'power2.inOut' }, 0.468)
+          .to('.dr-focus-glow', { opacity: 0.16, duration: 0.028 }, 0.468);
+
+        // Phase D (0.496–0.512): Reveal slice strip context
+        tl.to('.dr-slices', { opacity: 1, duration: 0.016, ease: 'power2.out' }, 0.496);
+
+        // Retrieve Sequential Complementary Clip-Path Scan (0.510–0.614)
+        // Left of beam = Extracted Passage ONLY. Right of beam = Original Doc ONLY. ZERO ghost text!
+        // ZERO premature ranking badges or score bars inside Retrieve!
+        [0, 1, 2].forEach((idx) => {
+          const scanStart = 0.51 + idx * 0.024;
+          tl.to(`.dr-scan-edge-${idx}`, { opacity: 1, duration: 0.006, ease: 'power1.out' }, scanStart)
+            .to(`.dr-scan-edge-${idx}`, { left: '100%', duration: 0.046, ease: 'none' }, scanStart + 0.003)
+            .to(`.dr-scan-edge-${idx}`, { opacity: 0, duration: 0.008, ease: 'power1.in' }, scanStart + 0.049)
+            .to(`.dr-doc-shell-${idx}`, { clipPath: 'inset(0% 0% 0% 100%)', duration: 0.046, ease: 'none' }, scanStart + 0.003)
+            .to(`.dr-extract-${idx}`, { clipPath: 'inset(0% 0% 0% 0%)', duration: 0.046, ease: 'none' }, scanStart + 0.003);
+        });
+
+        // Clean Apple-style reading hold (0.614–0.650) with ALL 3 extracted passages complete & beams gone,
+        // then crisp cross-dissolve into Rank at 0.660 so there is zero dead blank frame and zero duplicate headings!
+        tl.to('.stage-dr-layer', { opacity: 0, y: -8, duration: 0.018, ease: 'power2.inOut' }, 0.65);
+
+        // SCENE 05 — RANK (0.662 -> 0.818): Enters cleanly right as Retrieve exits
         tl.fromTo(
           '.stage-layer-4',
-          { opacity: 0, y: 18, scale: 0.96, filter: 'blur(5px)' },
-          { opacity: 1, y: 0, scale: 1, filter: 'blur(0px)', duration: 0.05, ease: 'power3.out' },
-          0.64
+          { opacity: 0, y: 10 },
+          { opacity: 1, y: 0, duration: 0.022, ease: 'power2.out' },
+          0.662
         )
+          // Pure opposing horizontal lanes prevent Card 0 and Card 1 from ever intersecting vertically
           .fromTo(
             '.stage5-rank-card',
             {
-              yPercent: (i: number) => (i === 0 ? 112 : i === 1 ? -112 : 0),
+              x: (i: number) => (i === 0 ? -36 : i === 1 ? 36 : -20),
+              y: 0,
               scale: 0.96,
-              opacity: 0.72,
+              opacity: 0.45,
             },
             {
-              yPercent: 0,
+              x: 0,
+              y: 0,
               scale: 1,
               opacity: 1,
-              stagger: 0.015,
-              duration: 0.085,
-              ease: 'power2.inOut',
+              stagger: 0.012,
+              duration: 0.044,
+              ease: 'power2.out',
             },
-            0.665
+            0.672
           )
           .fromTo(
             '.stage5-bar-fill',
-            { scaleX: 0.18 },
-            { scaleX: 1, stagger: 0.008, duration: 0.075, ease: 'power3.out' },
-            0.685
+            { scaleX: 0.12 },
+            { scaleX: 1, stagger: 0.005, duration: 0.032, ease: 'power3.out' },
+            0.708
           )
           .to(
             '.stage-layer-4',
-            { opacity: 0, y: -18, scale: 0.96, filter: 'blur(5px)', duration: 0.05, ease: 'power2.inOut' },
-            0.795
+            { opacity: 0, y: -12, duration: 0.022, ease: 'power2.inOut' },
+            0.796
           );
 
-        // SCENE 06 — RESPOND (0.81 -> 1.00): Documents converge into cited answer interface
+        // SCENE 06 — RESPOND (0.818 -> 1.00): Documents converge into cited answer interface
         tl.fromTo(
           '.stage-layer-5',
-          { opacity: 0, scale: 0.96, filter: 'blur(5px)' },
-          { opacity: 1, scale: 1, filter: 'blur(0px)', duration: 0.05, ease: 'power3.out' },
-          0.81
+          { opacity: 0, scale: 0.97 },
+          { opacity: 1, scale: 1, duration: 0.036, ease: 'power2.out' },
+          0.818
         )
           .fromTo(
             '.stage6-converge-pill',
@@ -690,18 +735,33 @@ export function SearchExperience({
               <p className="font-body text-[length:var(--fs-small)] font-medium text-[var(--accent-amber)]">
                 Step 03 · Discover
               </p>
-              <ul className="mt-3 space-y-2.5">
+              <div className="mt-3 space-y-2.5">
                 {question.candidatePages.slice(0, 3).map((page) => (
-                  <li key={page.id} className="border-b border-[var(--border)] pb-2 last:border-b-0 last:pb-0">
-                    <span className="block font-body text-[16px] font-medium text-[var(--foreground)]">
-                      {page.title}
-                    </span>
-                    <span className="font-mono text-[14px] text-[var(--accent-ice)]">
-                      {page.domain}
-                    </span>
-                  </li>
+                  <article
+                    key={page.id}
+                    className="overflow-hidden rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)]"
+                  >
+                    <div className="flex items-center justify-between gap-2 border-b border-[var(--border)] px-3 py-1.5">
+                      <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[12px] text-[var(--accent-ice)]">
+                        <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span className="truncate">{page.domain}</span>
+                      </span>
+                      <span className="shrink-0 font-body text-[11px] text-[var(--foreground-muted)]">
+                        {page.sourceType}
+                      </span>
+                    </div>
+                    <div className="px-3 py-2.5">
+                      <p className="font-display text-[15px] font-medium leading-[1.3] text-[var(--foreground)]">
+                        {page.title}
+                      </p>
+                      <div className="mt-2 space-y-1" aria-hidden="true">
+                        <div className="h-1 w-[88%] rounded-full bg-[var(--foreground-muted)]/18" />
+                        <div className="h-1 w-[62%] rounded-full bg-[var(--accent)]/24" />
+                      </div>
+                    </div>
+                  </article>
                 ))}
-              </ul>
+              </div>
             </div>
 
             <div id="mobile-stage-3" className="mobile-stage-card glass-frosted rounded-3xl p-[var(--card-padding)]">
@@ -845,7 +905,7 @@ export function SearchExperience({
       id="how-it-works"
       ref={trackRef}
       aria-label="SearchEngine interactive six-stage product demonstration"
-      className="relative h-[380svh] bg-[var(--background)]"
+      className="relative z-20 h-[440svh] bg-[var(--background)]"
     >
       {/* Ambient backdrop glow inside pinned track */}
       <div
@@ -1110,145 +1170,13 @@ export function SearchExperience({
               </div>
             </div>
 
-            {/* ======================== SCENE 03 — DISCOVER ======================== */}
-            <div
-              className={cn(
-                'stage-layer-2 absolute inset-0 flex flex-col items-center justify-center opacity-0',
-                stageIndex !== 2 && 'pointer-events-none'
-              )}
-            >
-              <div className="w-full max-w-4xl">
-                <div className="mb-3.5 text-center xl:mb-5">
-                  <h3 className="font-display text-[length:var(--fs-subheading)] font-normal leading-[1.1] tracking-[-0.03em] text-[var(--foreground)]">
-                    Scanning the index for candidate webpages.
-                  </h3>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3.5 xl:gap-4">
-                  {question.candidatePages.map((page, i) => (
-                    <div
-                      key={page.id}
-                      className={cn(
-                        'flex flex-col justify-between rounded-2xl border p-4 xl:p-5 transition-colors',
-                        i % 2 === 0 ? 'stage3-result-left' : 'stage3-result-right',
-                        i < 3
-                          ? 'glass-frosted border-[var(--glass-highlight)]'
-                          : 'stage3-result-drop border-[var(--border)] bg-[var(--surface)]/60'
-                      )}
-                    >
-                      <div>
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex min-w-0 items-center gap-1.5 font-mono text-[14px] text-[var(--accent-ice)]">
-                            <Globe className="h-4 w-4 shrink-0" aria-hidden="true" />
-                            <span className="truncate">{page.domain}</span>
-                          </span>
-                          <span className="shrink-0 font-body text-[14px] text-[var(--foreground-secondary)]">
-                            {page.sourceType}
-                          </span>
-                        </div>
-                        <h4 className="mt-2 font-display text-[18px] xl:text-[21px] font-medium leading-[1.28] text-[var(--foreground)]">
-                          {page.title}
-                        </h4>
-                      </div>
-
-                      <div className="mt-3 flex items-center justify-between border-t border-[var(--border)] pt-2.5 font-body text-[14px] text-[var(--foreground-muted)]">
-                        <span>Topic: {page.topicTag}</span>
-                        <span className="font-mono text-[var(--accent)]">
-                          Candidate #{page.citationId}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* ======================== SCENE 04 — RETRIEVE ======================== */}
-            <div
-              className={cn(
-                'stage-layer-3 absolute inset-0 flex flex-col items-center justify-center opacity-0',
-                stageIndex !== 3 && 'pointer-events-none'
-              )}
-            >
-              <div className="w-full max-w-4xl">
-                <div className="mb-2.5 text-center xl:mb-4">
-                  <h3 className="font-display text-[clamp(22px,2.2vw,36px)] font-normal leading-[1.1] tracking-[-0.03em] text-[var(--foreground)]">
-                    Isolating structured slices, dropping noise.
-                  </h3>
-                </div>
-
-                <div className="space-y-2 xl:space-y-3" style={{ perspective: '900px' }}>
-                  {question.candidatePages.slice(0, 3).map((page) => (
-                    <BorderGlow
-                      key={page.id}
-                      edgeSensitivity={30}
-                      glowColor="217 91 60"
-                      borderRadius={16}
-                      glowRadius={36}
-                      glowIntensity={0.8}
-                      coneSpread={25}
-                      animated={false}
-                      colors={glowColors}
-                      className="stage4-doc-card"
-                    >
-                    <div
-                      className="glass-frosted rounded-[16px] border border-[var(--border)] bg-[var(--surface)]/75 p-3 xl:p-4"
-                    >
-                      <div className="mb-1.5 flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-2 font-mono text-[14px] text-[var(--foreground-secondary)]">
-                          <Layers className="h-4 w-4 text-[var(--accent)]" aria-hidden="true" />
-                          <span>{page.domain}</span>
-                        </span>
-                        <span className="font-body text-[14px] text-[var(--foreground-muted)]">
-                          Structured slices
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2.5 xl:gap-3">
-                        {page.slices.map((slice, idx) => (
-                          <div
-                            key={idx}
-                            className={cn(
-                              'rounded-xl border px-3 py-2 xl:px-3.5 xl:py-2.5',
-                              slice.relevant
-                                ? 'stage4-kept-slice border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_8px_22px_-10px_var(--ambient-glow)]'
-                                : 'stage4-noise-slice border-[var(--border)] bg-transparent'
-                            )}
-                          >
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span
-                                  className={cn(
-                                    'font-mono text-[14px]',
-                                    slice.relevant
-                                      ? 'text-[var(--accent-amber)]'
-                                      : 'text-[var(--foreground-muted)]'
-                                  )}
-                                >
-                                  {slice.kind}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'font-body text-[14px]',
-                                    slice.relevant
-                                      ? 'font-medium text-[var(--accent-ice)]'
-                                      : 'text-[var(--foreground-muted)]'
-                                  )}
-                                >
-                                  {slice.relevant ? 'Kept' : 'Filtered'}
-                                </span>
-                              </div>
-                              <p className="mt-1 line-clamp-2 font-body text-[14px] xl:text-[15px] leading-[1.35] text-[var(--foreground)]">
-                                {slice.label}
-                              </p>
-                            </div>
-                          ))}
-                      </div>
-                    </div>
-                    </BorderGlow>
-                  ))}
-                </div>
-              </div>
-            </div>
+            {/* ======================== SCENES 03 → 04 — SHARED-ELEMENT DISCOVER & RETRIEVE ======================== */}
+            <DiscoverRetrieveStage
+              candidatePages={question.candidatePages}
+              keywords={question.keywords}
+              isLight={isLight}
+              isActive={stageIndex === 2 || stageIndex === 3}
+            />
 
             {/* ======================== SCENE 05 — RANK ======================== */}
             <div
@@ -1585,10 +1513,10 @@ export function SearchExperience({
         </div>
       </div>
 
-      {/* Floating Playback Controls visible during journey or inside #how-it-works */}
+      {/* Floating Playback Controls scoped strictly to the Search Pipeline demo section */}
       <PlaybackControls
         mode={mode}
-        visible={stageVisible || mode === 'autoplay' || mode === 'manual'}
+        visible={stageVisible}
         onPause={onPause}
         onResume={onResume}
         onReplay={onReplay}

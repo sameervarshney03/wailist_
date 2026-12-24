@@ -5,14 +5,14 @@ import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy, Loader2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Copy } from 'lucide-react';
 import {
   DEPLOYMENT_INTEREST_OPTIONS,
   WAITLIST_SECTION_CONTENT,
 } from '@/data/capabilities';
 import { BorderGlow } from '@/components/ui/BorderGlow';
-import { SpecularButton } from '@/components/ui/SpecularButton';
 import StarBorder from '@/components/ui/StarBorder';
+import { LoadingButtonContent } from '@/components/ui/LoadingButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { setupFocusRevealSection } from '@/lib/motion/focusReveal';
@@ -370,36 +370,37 @@ export function WaitlistScene() {
                                 }}
                                 className="flex-1 rounded-2xl border border-[var(--glass-border)] bg-[var(--glass-subtle)] px-4 py-3.5 font-body text-[16px] text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] transition-all duration-200 focus:border-[var(--accent)] focus:shadow-[0_0_0_3px_var(--accent-soft)] focus:outline-none"
                               />
-                              <SpecularButton
+                              <StarBorder
                                 type="button"
                                 onClick={handleContinueStep}
-                                size="lg"
+                                theme={isLight ? 'light' : 'dark'}
+                                color="#ffffff"
+                                trailColor={isLight ? '#2563eb' : '#38bdf8'}
+                                outerGlowColor={isLight ? '#1d4ed8' : '#3b82f6'}
+                                backgroundColor={
+                                  isLight
+                                    ? 'linear-gradient(165deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
+                                    : 'linear-gradient(165deg, #4b8dff 0%, #3b82f6 50%, #2563eb 100%)'
+                                }
+                                textColor="#ffffff"
+                                borderColor={
+                                  isLight ? 'rgba(30, 58, 138, 0.36)' : 'rgba(147, 197, 253, 0.28)'
+                                }
+                                duration={5.5}
+                                trailLength={0.22}
+                                thickness={1.75}
                                 radius={16}
-                                tint={isLight ? '#1e3a8a' : '#ffffff'}
-                                tintOpacity={isLight ? 0.08 : 0.04}
-                                textColor="#f5f5f5"
-                                lineColor={isLight ? '#1e3a8a' : '#ffffff'}
-                                baseColor={isLight ? '#312e81' : '#525252'}
-                                intensity={isLight ? 1.25 : 1}
-                                idleIntensity={isLight ? 0.62 : 0.35}
-                                shineSize={isLight ? 18 : 10}
-                                shineFade={isLight ? 42 : 34}
-                                thickness={isLight ? 2.2 : 1.2}
-                                glow={isLight ? 0.95 : 1}
-                                followMouse
-                                proximity={280}
-                                className={cn(
-                                  'btn-primary-gloss group/btn shrink-0 bg-[var(--accent)] px-7 py-3.5 font-body text-[15.5px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98]',
-                                  isLight && 'specular-button--royal-border btn-continue-royal'
-                                )}
-                                contentClassName="gap-2"
+                                glow={0.9}
+                                hover="brighten"
+                                clickPulse
+                                className="group/btn shrink-0 px-7 py-3.5 font-body text-[15.5px] font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
                               >
                                 <span>Continue</span>
                                 <ArrowRight
                                   className="h-4 w-4 transition-transform group-hover/btn:translate-x-0.5"
                                   aria-hidden="true"
                                 />
-                              </SpecularButton>
+                              </StarBorder>
                             </div>
                             {(step1Error || errors.email) && (
                               <span role="alert" className="text-[14px] text-[var(--error)]">
@@ -667,47 +668,44 @@ export function WaitlistScene() {
                             <StarBorder
                               type="submit"
                               disabled={isSubmitting}
-                              color={isLight ? '#1e3a8a' : '#ffffff'}
-                              trailColor={isLight ? '#4f46e5' : '#E0F2FE'}
-                              outerGlowColor={isLight ? '#312e81' : undefined}
+                              aria-busy={isSubmitting || undefined}
+                              color="#ffffff"
+                              trailColor={isLight ? '#2563eb' : '#38bdf8'}
+                              outerGlowColor={isLight ? '#1d4ed8' : '#3b82f6'}
                               backgroundColor={
                                 isLight
-                                  ? 'linear-gradient(165deg, #2563eb 0%, #1d4ed8 46%, #312e81 100%)'
+                                  ? 'linear-gradient(165deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
                                   : 'linear-gradient(165deg, #4b8dff 0%, #3b82f6 50%, #2563eb 100%)'
                               }
                               textColor="#ffffff"
                               borderColor={
-                                isLight ? 'rgba(30, 58, 138, 0.45)' : 'rgba(255, 255, 255, 0.24)'
+                                isLight ? 'rgba(30, 58, 138, 0.36)' : 'rgba(147, 197, 253, 0.28)'
                               }
-                              duration={4}
+                              duration={5.5}
                               direction="clockwise"
                               stars={1}
-                              trailLength={0.3}
-                              thickness={1.5}
-                              radius={12}
-                              glow={0.85}
-                              hover="lap"
+                              trailLength={0.22}
+                              thickness={1.75}
+                              radius={14}
+                              glow={0.92}
+                              hover="brighten"
                               sparkle={false}
                               clickPulse
-                              theme="dark"
+                              theme={isLight ? 'light' : 'dark'}
                               style={{
                                 boxShadow: isLight
-                                  ? '0 10px 28px -8px rgba(37, 99, 235, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.35)'
-                                  : '0 10px 28px -8px rgba(59, 130, 246, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.26)',
+                                  ? '0 10px 28px -10px rgba(29, 78, 216, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.32)'
+                                  : '0 10px 28px -8px rgba(59, 130, 246, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.24)',
                               }}
                               className="w-full py-3.5 text-[15.5px] font-medium transition-transform duration-200 hover:-translate-y-0.5 active:scale-[0.985]"
                             >
-                              {isSubmitting ? (
-                                <>
-                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                  <span>Registering...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span>{WAITLIST_SECTION_CONTENT.ctaLabel}</span>
-                                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                                </>
-                              )}
+                              <LoadingButtonContent
+                                loading={isSubmitting}
+                                loadingLabel="Joining the waitlist..."
+                              >
+                                <span>{WAITLIST_SECTION_CONTENT.ctaLabel}</span>
+                                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                              </LoadingButtonContent>
                             </StarBorder>
                           </motion.div>
                         </motion.div>

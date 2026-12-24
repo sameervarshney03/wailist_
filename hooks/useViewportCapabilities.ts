@@ -22,14 +22,23 @@ function readMetrics(): ViewportMetrics {
   if (typeof window === 'undefined') return DEFAULT_METRICS;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  if (cachedMetrics.width === w && cachedMetrics.height === h) {
+  const isDesktop = w >= 1024;
+  // Ignore mobile browser address-bar height fluctuations (only recalculate when width changes
+  // or on desktop when crossing the 660px short-laptop pin threshold).
+  const canPinHeight = isDesktop && h >= 660;
+  if (
+    cachedMetrics.isDesktop === isDesktop &&
+    cachedMetrics.canPinHeight === canPinHeight &&
+    Math.abs(cachedMetrics.width - w) < 2 &&
+    (!isDesktop || Math.abs(cachedMetrics.height - h) < 2)
+  ) {
     return cachedMetrics;
   }
   cachedMetrics = {
     width: w,
     height: h,
-    isDesktop: w >= 1024,
-    canPinHeight: w >= 1024 && h >= 660,
+    isDesktop,
+    canPinHeight,
   };
   return cachedMetrics;
 }

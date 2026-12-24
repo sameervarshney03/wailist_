@@ -3,16 +3,16 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { AlertTriangle, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import { PasswordStrengthMeter } from '@/components/auth/PasswordStrengthMeter';
-import { SpecularButton } from '@/components/ui/SpecularButton';
+import StarBorder from '@/components/ui/StarBorder';
+import { LoadingButtonContent } from '@/components/ui/LoadingButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { resetPasswordSchema } from '@/lib/validation';
 import { ApiClientError } from '@/types/api';
-import { cn } from '@/lib/utils';
 
 export function ResetPasswordForm() {
   const searchParams = useSearchParams();
@@ -185,42 +185,37 @@ export function ResetPasswordForm() {
           )}
 
           <div className="pt-1">
-            <SpecularButton
+            <StarBorder
               type="submit"
               disabled={submitting}
-              size="lg"
-              radius={14}
-              tint={isLight ? '#1e3a8a' : '#ffffff'}
-              tintOpacity={isLight ? 0.08 : 0.04}
+              aria-busy={submitting || undefined}
+              theme={isLight ? 'light' : 'dark'}
+              color="#ffffff"
+              trailColor={isLight ? '#2563eb' : '#38bdf8'}
+              outerGlowColor={isLight ? '#1d4ed8' : '#3b82f6'}
+              backgroundColor={
+                isLight
+                  ? 'linear-gradient(165deg, #2563eb 0%, #1d4ed8 52%, #1e3a8a 100%)'
+                  : 'linear-gradient(165deg, #4b8dff 0%, #3b82f6 50%, #2563eb 100%)'
+              }
               textColor="#ffffff"
-              lineColor={isLight ? '#1e3a8a' : '#ffffff'}
-              baseColor={isLight ? '#312e81' : '#525252'}
-              intensity={isLight ? 1.25 : 1}
-              idleIntensity={isLight ? 0.62 : 0.35}
-              shineSize={isLight ? 18 : 10}
-              shineFade={isLight ? 42 : 34}
-              thickness={isLight ? 2.2 : 1.2}
-              glow={isLight ? 0.95 : 1}
-              followMouse
-              proximity={260}
-              className={cn(
-                'btn-primary-gloss w-full bg-[var(--accent)] py-3.5 font-body text-[15.5px] font-medium text-white',
-                isLight && 'specular-button--royal-border btn-continue-royal'
-              )}
-              contentClassName="gap-2"
+              borderColor={
+                isLight ? 'rgba(30, 58, 138, 0.36)' : 'rgba(147, 197, 253, 0.28)'
+              }
+              duration={5.5}
+              trailLength={0.22}
+              thickness={1.75}
+              radius={14}
+              glow={0.9}
+              hover="brighten"
+              clickPulse
+              className="w-full py-3.5 text-[15.5px] font-medium"
             >
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  <span>Resetting password…</span>
-                </>
-              ) : (
-                <>
-                  <span>Reset password</span>
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </>
-              )}
-            </SpecularButton>
+              <LoadingButtonContent loading={submitting} loadingLabel="Resetting password...">
+                <span>Reset password</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </LoadingButtonContent>
+            </StarBorder>
           </div>
         </form>
       )}
