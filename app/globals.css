@@ -39,6 +39,7 @@
   --accent: #3B82F6;
   --accent-ice: #93C5FD;
   --accent-highlight: #DBEAFE;
+  --accent-indigo: #818CF8;
   --accent-amber: #E0AF68;
   --accent-soft: rgba(59, 130, 246, 0.16);
   --accent-blue: #3B82F6;
@@ -57,6 +58,27 @@
   --glass-highlight: rgba(219, 234, 254, 0.18);
   --ambient-glow: rgba(59, 130, 246, 0.22);
   --connection-line: rgba(147, 197, 253, 0.26);
+
+  /* Shared Radius, Motion & Easing Tokens */
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-pill: 9999px;
+
+  --duration-micro: 200ms;
+  --duration-button: 240ms;
+  --duration-content: 520ms;
+  --duration-page: 600ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.16, 0.84, 0.24, 1);
+
+  /* Theme-Specific Animation Accent Tokens */
+  --wipe-line-color: #38BDF8;
+  --wipe-line-glow: rgba(59, 130, 246, 0.78);
+  --highlight-sweep-a: rgba(59, 130, 246, 0.14);
+  --highlight-sweep-b: rgba(59, 130, 246, 0.22);
+  --focus-ring: rgba(59, 130, 246, 0.35);
 
   /* GlassOrb Atmospheric Tokens */
   --orb-primary: rgba(59, 130, 246, 0.24);
@@ -89,39 +111,47 @@
   --surface-elevated: #FFFFFF;
 
   --foreground: #0D1322;
-  --foreground-secondary: #33415F;
-  --foreground-muted: #4B5A78;
+  --foreground-secondary: #2C3A57;
+  --foreground-muted: #475675;
 
   --text-primary: var(--foreground);
   --text-secondary: var(--foreground-secondary);
   --text-muted: var(--foreground-muted);
 
-  --accent: #2454C8;
-  --accent-ice: #2454C8;
-  --accent-highlight: #1E40AF;
+  --accent: #1D4ED8;
+  --accent-ice: #1E3A8A;
+  --accent-highlight: #312E81;
+  --accent-indigo: #4338CA;
   --accent-amber: #B45309;
-  --accent-soft: rgba(82, 127, 232, 0.14);
-  --accent-blue: #2454C8;
-  --accent-light: #527FE8;
+  --accent-soft: rgba(29, 78, 216, 0.12);
+  --accent-blue: #1D4ED8;
+  --accent-light: #4338CA;
   --accent-burgundy: #9F1239;
-  --border: rgba(36, 84, 200, 0.14);
+  --border: rgba(30, 58, 138, 0.16);
   --error: #DC2626;
   --success: #15803D;
 
-  /* Arctic Glass 3-Level Tokens */
-  --glass-subtle: rgba(243, 246, 255, 0.66);
-  --glass-background: rgba(243, 246, 255, 0.78);
-  --glass-background-strong: rgba(243, 246, 255, 0.9);
-  --glass-optical: rgba(243, 246, 255, 0.86);
-  --glass-border: rgba(255, 255, 255, 0.88);
-  --glass-highlight: rgba(255, 255, 255, 0.96);
-  --ambient-glow: rgba(82, 127, 232, 0.22);
-  --connection-line: rgba(36, 84, 200, 0.26);
+  /* Arctic Glass 3-Level Tokens — stronger surface separation without muddy shadows */
+  --glass-subtle: rgba(247, 250, 255, 0.72);
+  --glass-background: rgba(246, 249, 255, 0.84);
+  --glass-background-strong: rgba(248, 250, 255, 0.94);
+  --glass-optical: rgba(250, 252, 255, 0.9);
+  --glass-border: rgba(30, 58, 138, 0.16);
+  --glass-highlight: rgba(255, 255, 255, 0.98);
+  --ambient-glow: rgba(37, 99, 235, 0.24);
+  --connection-line: rgba(30, 58, 138, 0.34);
+
+  /* Theme-Specific Light Mode Animation Accent Tokens (deep royal blue & indigo) */
+  --wipe-line-color: #1E3A8A;
+  --wipe-line-glow: rgba(49, 46, 129, 0.62);
+  --highlight-sweep-a: rgba(29, 78, 216, 0.18);
+  --highlight-sweep-b: rgba(67, 56, 202, 0.24);
+  --focus-ring: rgba(30, 58, 138, 0.32);
 
   /* Arctic GlassOrb Atmospheric Tokens */
-  --orb-primary: rgba(82, 127, 232, 0.26);
-  --orb-secondary: rgba(187, 207, 255, 0.34);
-  --orb-specular: rgba(255, 255, 255, 0.94);
+  --orb-primary: rgba(67, 56, 202, 0.2);
+  --orb-secondary: rgba(165, 190, 252, 0.38);
+  --orb-specular: rgba(255, 255, 255, 0.96);
 
   /* Arctic Scrollbar Tokens */
   --scrollbar-track: #DCE7FC;
@@ -200,8 +230,9 @@
     background-color: var(--background);
     overflow-x: clip;
     scroll-padding-top: 96px;
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+    /* Hide browser scrollbar globally while preserving native wheel, touch, trackpad & keyboard scroll */
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   h1,
@@ -215,29 +246,16 @@
     color: var(--foreground);
     font-family: var(--font-dm-sans), "DM Sans", system-ui, sans-serif;
     overflow-x: clip;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     transition: background-color 0.25s ease, color 0.25s ease;
   }
 
-  ::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-  }
-
-  ::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background-color: var(--scrollbar-thumb);
-    border-radius: 9999px;
-    border: 2px solid transparent;
-    background-clip: content-box;
-  }
-
-  ::-webkit-scrollbar-thumb:hover {
-    background-color: var(--scrollbar-thumb-hover);
-    border: 2px solid transparent;
-    background-clip: content-box;
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
   ::selection {
@@ -291,31 +309,31 @@
 }
 
 [data-theme="light"] .glass-subtle {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.82), rgba(235, 242, 255, 0.56));
-  border-color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88), rgba(235, 242, 255, 0.68));
+  border-color: rgba(30, 58, 138, 0.14);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 4px 14px -6px rgba(37, 93, 232, 0.08);
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 6px 18px -8px rgba(30, 58, 138, 0.12);
 }
 
 [data-theme="light"] .glass-frosted {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.88) 0%, rgba(234, 242, 255, 0.66) 100%);
-  border-color: rgba(255, 255, 255, 0.95);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.92) 0%, rgba(234, 242, 255, 0.78) 100%);
+  border-color: rgba(30, 58, 138, 0.18);
   box-shadow:
     inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(102, 149, 255, 0.14),
-    0 12px 34px -14px rgba(37, 93, 232, 0.14),
-    0 4px 12px -4px rgba(102, 149, 255, 0.08);
+    inset 0 -1px 0 rgba(67, 56, 202, 0.14),
+    0 14px 36px -14px rgba(30, 58, 138, 0.18),
+    0 4px 12px -4px rgba(67, 56, 202, 0.1);
 }
 
 [data-theme="light"] .glass-optical {
-  background: linear-gradient(150deg, rgba(255, 255, 255, 0.94) 0%, rgba(230, 240, 255, 0.74) 100%);
-  border-color: rgba(255, 255, 255, 0.96);
+  background: linear-gradient(150deg, rgba(255, 255, 255, 0.96) 0%, rgba(232, 241, 255, 0.84) 100%);
+  border-color: rgba(30, 58, 138, 0.22);
   box-shadow:
     inset 0 2px 2px rgba(255, 255, 255, 0.98),
-    inset 0 -2px 4px rgba(102, 149, 255, 0.14),
-    0 18px 48px -16px rgba(37, 93, 232, 0.16),
-    0 6px 18px -6px rgba(102, 149, 255, 0.1);
+    inset 0 -2px 4px rgba(67, 56, 202, 0.14),
+    0 22px 52px -18px rgba(30, 58, 138, 0.22),
+    0 6px 18px -6px rgba(67, 56, 202, 0.12);
 }
 
 /* Icy Pearl Navbar overrides for Light Mode — eliminates muddy grey GlassSurface corners */
@@ -893,16 +911,108 @@ html.lenis body {
 }
 
 [data-theme="light"] .cursor-glow {
-  width: 250px;
-  height: 250px;
-  left: -125px;
-  top: -125px;
+  width: 280px;
+  height: 280px;
+  left: -140px;
+  top: -140px;
   background: radial-gradient(
     circle,
-    rgba(37, 99, 235, 0.11) 0%,
-    rgba(129, 140, 248, 0.065) 40%,
-    transparent 72%
+    rgba(29, 78, 216, 0.22) 0%,
+    rgba(67, 56, 202, 0.13) 36%,
+    rgba(99, 102, 241, 0.05) 60%,
+    transparent 74%
   );
+}
+
+/* Smooth animated border accent for Continue button in light mode */
+[data-theme="light"] .btn-continue-royal {
+  background: linear-gradient(165deg, #2563eb 0%, #1d4ed8 46%, #312e81 100%);
+  border-color: rgba(30, 58, 138, 0.55);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.34),
+    0 6px 18px -4px rgba(30, 58, 138, 0.42),
+    0 14px 32px -8px rgba(49, 46, 129, 0.26);
+}
+
+/* Animated input focus ring across forms */
+.se-input {
+  width: 100%;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--glass-border);
+  background: var(--glass-subtle);
+  color: var(--foreground);
+  transition:
+    border-color var(--duration-micro) var(--ease-standard),
+    box-shadow var(--duration-micro) var(--ease-standard),
+    background-color var(--duration-micro) var(--ease-standard);
+}
+
+.se-input::placeholder {
+  color: var(--foreground-muted);
+}
+
+.se-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--accent);
+}
+
+.se-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+.se-input[aria-invalid="true"] {
+  border-color: var(--error);
+  box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16);
+}
+
+/* Subtle route transition container (no transform so fixed headers & ScrollTrigger pins stay intact) */
+.se-route-fade {
+  animation: seRouteFade 520ms var(--ease-standard) backwards;
+}
+
+@keyframes seRouteFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.se-route-enter {
+  animation: seRouteEnter 560ms var(--ease-standard) both;
+}
+
+@keyframes seRouteEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Light-mode background tint for Auth pages */
+.auth-bg-grid {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(147, 197, 253, 0.14) 1px, transparent 0);
+  background-size: 28px 28px;
+}
+
+[data-theme="light"] .auth-bg-grid {
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(30, 58, 138, 0.18) 1.25px, transparent 0);
+  background-size: 28px 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .se-route-fade,
+  .se-route-enter {
+    animation: none !important;
+  }
 }
 
 @media (hover: none), (pointer: coarse) {

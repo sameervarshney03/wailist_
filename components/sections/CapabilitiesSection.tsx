@@ -329,7 +329,7 @@ export function CapabilitiesSection() {
           pin: true,
           pinSpacing: true,
           scrub: 0.45,
-          anticipatePin: 0,
+          anticipatePin: 1,
           refreshPriority: 20,
           invalidateOnRefresh: true,
           animation: tl,
@@ -350,8 +350,10 @@ export function CapabilitiesSection() {
         });
 
         // Enforce strict DOM-order refresh so downstream pinned sections (#where-it-fits) never start early
-        ScrollTrigger.sort();
-        ScrollTrigger.refresh();
+        window.requestAnimationFrame(() => {
+          ScrollTrigger.sort();
+          ScrollTrigger.refresh();
+        });
       }, el);
     };
 
@@ -509,11 +511,16 @@ export function CapabilitiesSection() {
                         </ul>
                       </div>
 
-                      {/* Thin luminous blue vertical scanning wipe line */}
+                      {/* Thin theme-aware vertical scanning wipe line (royal blue/indigo in light mode, luminous cyan in dark) */}
                       <div
                         aria-hidden="true"
-                        className="cap-scan-line pointer-events-none absolute -top-0.5 bottom-0 w-[2px] rounded-full bg-[#38BDF8] shadow-[0_0_12px_2px_rgba(59,130,246,0.75)]"
-                        style={{ left: '0%', opacity: 0 }}
+                        className="cap-scan-line pointer-events-none absolute -top-0.5 bottom-0 w-[2.5px] rounded-full"
+                        style={{
+                          left: '0%',
+                          opacity: 0,
+                          backgroundColor: 'var(--wipe-line-color)',
+                          boxShadow: '0 0 14px 2.5px var(--wipe-line-glow)',
+                        }}
                       />
                     </div>
                   </div>

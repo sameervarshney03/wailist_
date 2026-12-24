@@ -38,7 +38,7 @@ export function WaitlistScene() {
   const stepContentRef = useRef<HTMLDivElement>(null);
 
   const glowColors: [string, string, string] = isLight
-    ? ['#2563eb', '#60a5fa', '#818cf8']
+    ? ['#1d4ed8', '#312e81', '#4f46e5']
     : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   useEffect(() => {
@@ -375,20 +375,23 @@ export function WaitlistScene() {
                                 onClick={handleContinueStep}
                                 size="lg"
                                 radius={16}
-                                tint="#ffffff"
-                                tintOpacity={0.04}
+                                tint={isLight ? '#1e3a8a' : '#ffffff'}
+                                tintOpacity={isLight ? 0.08 : 0.04}
                                 textColor="#f5f5f5"
-                                lineColor="#ffffff"
-                                baseColor={isLight ? '#93c5fd' : '#525252'}
-                                intensity={1}
-                                idleIntensity={0.35}
-                                shineSize={10}
-                                shineFade={34}
-                                thickness={1.2}
-                                glow={isLight ? 0.65 : 1}
+                                lineColor={isLight ? '#1e3a8a' : '#ffffff'}
+                                baseColor={isLight ? '#312e81' : '#525252'}
+                                intensity={isLight ? 1.25 : 1}
+                                idleIntensity={isLight ? 0.62 : 0.35}
+                                shineSize={isLight ? 18 : 10}
+                                shineFade={isLight ? 42 : 34}
+                                thickness={isLight ? 2.2 : 1.2}
+                                glow={isLight ? 0.95 : 1}
                                 followMouse
-                                proximity={250}
-                                className="btn-primary-gloss group/btn shrink-0 bg-[var(--accent)] px-7 py-3.5 font-body text-[15.5px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98]"
+                                proximity={280}
+                                className={cn(
+                                  'btn-primary-gloss group/btn shrink-0 bg-[var(--accent)] px-7 py-3.5 font-body text-[15.5px] font-medium text-white shadow-[0_10px_28px_-8px_rgba(59,130,246,0.5)] hover:brightness-110 active:scale-[0.98]',
+                                  isLight && 'specular-button--royal-border btn-continue-royal'
+                                )}
                                 contentClassName="gap-2"
                               >
                                 <span>Continue</span>
@@ -664,17 +667,17 @@ export function WaitlistScene() {
                             <StarBorder
                               type="submit"
                               disabled={isSubmitting}
-                              color="#ffffff"
-                              trailColor={isLight ? '#BAE6FD' : '#E0F2FE'}
-                              outerGlowColor={isLight ? '#2563EB' : undefined}
+                              color={isLight ? '#1e3a8a' : '#ffffff'}
+                              trailColor={isLight ? '#4f46e5' : '#E0F2FE'}
+                              outerGlowColor={isLight ? '#312e81' : undefined}
                               backgroundColor={
                                 isLight
-                                  ? 'linear-gradient(165deg, #3b82f6 0%, #245ce1 50%, #1d4ed8 100%)'
+                                  ? 'linear-gradient(165deg, #2563eb 0%, #1d4ed8 46%, #312e81 100%)'
                                   : 'linear-gradient(165deg, #4b8dff 0%, #3b82f6 50%, #2563eb 100%)'
                               }
                               textColor="#ffffff"
                               borderColor={
-                                isLight ? 'rgba(186, 230, 253, 0.48)' : 'rgba(255, 255, 255, 0.24)'
+                                isLight ? 'rgba(30, 58, 138, 0.45)' : 'rgba(255, 255, 255, 0.24)'
                               }
                               duration={4}
                               direction="clockwise"
@@ -713,12 +716,34 @@ export function WaitlistScene() {
                   </div>
                 </motion.div>
 
-                <p className="mt-6 text-center font-body text-[14.5px] text-[var(--foreground-secondary)]">
-                  Already registered?{' '}
-                  <Link href="/status" prefetch={false} className="editorial-link text-[var(--accent)]">
-                    Check your waitlist status
+                <div className="mt-7 flex flex-col items-center justify-center gap-3 border-t border-[var(--border)] pt-6 text-center sm:flex-row sm:justify-between sm:text-left">
+                  <Link
+                    href="/waitlist/status"
+                    prefetch={false}
+                    className="editorial-link font-body text-[14.5px] font-medium text-[var(--accent)] hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                  >
+                    <span>Already joined? Check your position</span>
+                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
-                </p>
+
+                  <div className="flex items-center gap-4 font-body text-[14px] text-[var(--foreground-secondary)]">
+                    <Link
+                      href="/login"
+                      prefetch={false}
+                      className="editorial-link hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                    >
+                      Sign in
+                    </Link>
+                    <span className="h-3 w-px bg-[var(--border)]" aria-hidden="true" />
+                    <Link
+                      href="/signup"
+                      prefetch={false}
+                      className="editorial-link hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                    >
+                      Create account
+                    </Link>
+                  </div>
+                </div>
               </form>
             </div>
           </BorderGlow>
@@ -824,11 +849,11 @@ export function WaitlistScene() {
 
               <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Link
-                  href="/status"
+                  href="/waitlist/status"
                   prefetch={false}
                   className="glass-frosted rounded-xl px-5 py-2.5 font-body text-[15px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)]"
                 >
-                  Track Registration Status
+                  Check Your Position
                 </Link>
               </div>
             </div>

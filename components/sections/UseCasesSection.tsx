@@ -274,7 +274,7 @@ export function UseCasesSection() {
             pinSpacing: true,
             scrub: 0.55,
             invalidateOnRefresh: true,
-            anticipatePin: 0,
+            anticipatePin: 1,
             refreshPriority: 10,
             onRefresh: (self) => {
               scrollBoundsRef.current = { start: self.start, end: self.end };
@@ -292,8 +292,10 @@ export function UseCasesSection() {
           scrollBoundsRef.current = { start: st.start, end: st.end };
         }
 
-        ScrollTrigger.sort();
-        ScrollTrigger.refresh();
+        window.requestAnimationFrame(() => {
+          ScrollTrigger.sort();
+          ScrollTrigger.refresh();
+        });
       }, section);
     };
 

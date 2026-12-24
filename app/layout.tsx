@@ -3,6 +3,7 @@ import localFont from 'next/font/local';
 import './globals.css';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
+import { UserAuthProvider } from '@/components/auth/UserAuthProvider';
 
 const hostGrotesk = localFont({
   src: [
@@ -82,7 +83,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         className="min-h-screen bg-[var(--background)] font-body text-[var(--foreground)] antialiased selection:bg-[var(--accent-soft)] selection:text-[var(--foreground)]"
       >
         <ThemeProvider>
-          <ErrorBoundary>{children}</ErrorBoundary>
+          <UserAuthProvider>
+            <ErrorBoundary>{children}</ErrorBoundary>
+          </UserAuthProvider>
         </ThemeProvider>
       </body>
     </html>

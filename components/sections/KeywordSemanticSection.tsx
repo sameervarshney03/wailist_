@@ -123,7 +123,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
   const isLight = resolvedTheme === 'light';
 
   const glowColors: [string, string, string] = isLight
-    ? ['#2563eb', '#60a5fa', '#818cf8']
+    ? ['#1d4ed8', '#312e81', '#4f46e5']
     : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   const { heading, subhead, left, right, center } = KEYWORD_SEMANTIC_CONTENT;
@@ -304,7 +304,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
                               className="ks-kw-mark rounded-[5px] bg-transparent px-1 py-0.5 text-[var(--accent)] font-medium"
                               style={{
                                 backgroundImage: isLight
-                                  ? 'linear-gradient(90deg, rgba(37, 99, 235, 0.16), rgba(37, 99, 235, 0.16))'
+                                  ? 'linear-gradient(90deg, rgba(29, 78, 216, 0.24), rgba(49, 46, 129, 0.22))'
                                   : 'linear-gradient(90deg, rgba(59, 130, 246, 0.24), rgba(59, 130, 246, 0.24))',
                                 backgroundRepeat: 'no-repeat',
                                 backgroundSize: reducedMotion ? '100% 100%' : '0% 100%',
@@ -348,7 +348,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
                               className="ks-sem-mark rounded-[5px] bg-transparent px-1 py-0.5 font-medium text-[#4338ca] dark:text-[#c7d2fe]"
                               style={{
                                 backgroundImage: isLight
-                                  ? 'linear-gradient(90deg, rgba(99, 102, 241, 0.14), rgba(99, 102, 241, 0.14))'
+                                  ? 'linear-gradient(90deg, rgba(67, 56, 202, 0.24), rgba(49, 46, 129, 0.22))'
                                   : 'linear-gradient(90deg, rgba(129, 140, 248, 0.22), rgba(129, 140, 248, 0.22))',
                                 backgroundRepeat: 'no-repeat',
                                 backgroundSize: reducedMotion ? '100% 100%' : '0% 100%',

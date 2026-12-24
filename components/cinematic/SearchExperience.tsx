@@ -96,7 +96,7 @@ export function SearchExperience({
   const usePinnedDesktop = canPinHeight && !reducedMotion;
 
   const glowColors: [string, string, string] = isLight
-    ? ['#2563eb', '#60a5fa', '#818cf8']
+    ? ['#1d4ed8', '#312e81', '#4f46e5']
     : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   const stageRef = useRef<HTMLDivElement>(null);
@@ -960,11 +960,15 @@ export function SearchExperience({
                   </h3>
                 </div>
 
-                {/* Selected question with clean left-to-right blue highlight wipe & inline keyword highlights */}
+                {/* Selected question with clean theme-aware left-to-right highlight wipe & inline keyword highlights */}
                 <div className="stage2-prompt-pill glass-frosted relative mx-auto max-w-2xl overflow-hidden rounded-2xl px-6 py-3.5 text-center">
                   <span
                     aria-hidden="true"
-                    className="understand-sweep pointer-events-none absolute inset-0 origin-left bg-gradient-to-r from-[var(--accent)]/12 via-[var(--accent)]/18 to-transparent"
+                    className="understand-sweep pointer-events-none absolute inset-0 origin-left"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, var(--highlight-sweep-a) 0%, var(--highlight-sweep-b) 55%, transparent 100%)',
+                    }}
                   />
                   <span className="relative z-10 font-body text-[17px] xl:text-[19px] font-medium leading-[1.45] text-[var(--foreground)]">
                     &ldquo;

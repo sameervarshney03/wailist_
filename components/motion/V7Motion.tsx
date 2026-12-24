@@ -137,69 +137,8 @@ export function V7Motion() {
     };
   }, [reducedMotion]);
 
-  /* "See How It Works" (Hero) -> auto-scroll down to #explore.
-     The scroll animates on its own, but any user wheel / touch / key / click stops it
-     right away and hands control back to the user. Hero.tsx is not modified: we take
-     over the existing searchengine:scrollto event for '#explore' in the capture phase. */
-  useEffect(() => {
-    if (typeof window === 'undefined') return;
-    const NAV_OFFSET = 96;
-    let frame = 0;
-    let cancelled = true;
-
-    const stop = () => {
-      if (frame) cancelAnimationFrame(frame);
-      frame = 0;
-      cancelled = true;
-    };
-
-    const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
-
-    const onScrollTo = (ev: Event) => {
-      if ((ev as CustomEvent<string>).detail !== '#explore') return;
-      const el = document.getElementById('explore');
-      if (!el) return;
-      // stop the Lenis/cinematic handler from also running for this event
-      ev.stopImmediatePropagation();
-
-      stop();
-      const targetY = Math.max(0, el.getBoundingClientRect().top + window.scrollY - NAV_OFFSET);
-
-      if (reducedMotion) {
-        window.scrollTo({ top: targetY, behavior: 'auto' });
-        return;
-      }
-
-      const startY = window.scrollY;
-      const dist = targetY - startY;
-      const duration = Math.min(1600, Math.max(700, Math.abs(dist) * 0.6));
-      const t0 = performance.now();
-      cancelled = false;
-
-      const step = (now: number) => {
-        if (cancelled) return;
-        const p = Math.min(1, (now - t0) / duration);
-        window.scrollTo(0, startY + dist * ease(p));
-        if (p < 1) frame = requestAnimationFrame(step);
-        else stop();
-      };
-
-      // user takes over: any manual input cancels the auto-scroll
-      const userEvents = ['wheel', 'touchstart', 'touchmove', 'keydown', 'pointerdown'] as const;
-      const off = () => userEvents.forEach((n) => window.removeEventListener(n, stop));
-      userEvents.forEach((n) => window.addEventListener(n, stop, { passive: true, once: true }));
-      frame = requestAnimationFrame((now) => {
-        step(now);
-        if (cancelled) off();
-      });
-    };
-
-    window.addEventListener('searchengine:scrollto', onScrollTo, { capture: true });
-    return () => {
-      stop();
-      window.removeEventListener('searchengine:scrollto', onScrollTo, { capture: true } as EventListenerOptions);
-    };
-  }, [reducedMotion]);
+  // Note: #explore navigation is handled exclusively by useSectionRouting + Lenis
+  // to avoid competing scroll engines during smooth or reverse scrolling.
 
   return null;
 }

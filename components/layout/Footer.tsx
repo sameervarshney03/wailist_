@@ -17,8 +17,8 @@ export function Footer() {
           aria-label="Footer Legal and Access Links"
           className="mt-4 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 font-body text-[15px] text-[var(--foreground-secondary)]"
         >
-          <Link href="/status" prefetch={false} className="editorial-link hover:text-[var(--foreground)]">
-            Check Waitlist Status
+          <Link href="/waitlist/status" prefetch={false} className="editorial-link hover:text-[var(--foreground)]">
+            Check Waitlist Position
           </Link>
           <Link href="/privacy" prefetch={false} className="editorial-link hover:text-[var(--foreground)]">
             Privacy Policy

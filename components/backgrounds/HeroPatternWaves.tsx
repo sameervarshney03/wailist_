@@ -64,10 +64,10 @@ export function HeroPatternWaves() {
   }, []);
 
   const isLight = resolvedTheme === 'light';
-  // Light mode dots darkened ~26% for crisp wave contrast against icy background.
+  // Light mode dots darkened with richer royal blue/indigo contrast against the Arctic Glass surface.
   // Dark mode remains identical to the existing design.
-  const waveColor = isLight ? '#2D54BA' : '#3b82f6';
-  const highlightColor = isLight ? '#6B96EE' : undefined;
+  const waveColor = isLight ? '#1E3A8A' : '#3b82f6';
+  const highlightColor = isLight ? '#4F46E5' : undefined;
   const bgColor = isLight ? 'rgba(228, 236, 252, 0)' : '#000000';
 
   return (
@@ -81,7 +81,7 @@ export function HeroPatternWaves() {
         className="absolute inset-0 transition-opacity duration-500"
         style={{
           background: isLight
-            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(164, 190, 248, 0.36) 0%, #E4ECFC 78%)'
+            ? 'radial-gradient(ellipse 84% 70% at 50% 44%, rgba(129, 162, 240, 0.42) 0%, #E4ECFC 78%)'
             : 'radial-gradient(ellipse 80% 65% at 50% 42%, rgba(59,130,246,0.22) 0%, rgba(5,7,11,0.96) 72%)',
         }}
       />
@@ -100,13 +100,13 @@ export function HeroPatternWaves() {
             highlightColor={highlightColor}
             backgroundColor={bgColor}
             luminousInk={isLight}
-            shine={isLight ? 1.32 : undefined}
-            contrast={isLight ? 1.42 : undefined}
-            depth={isLight ? 1.06 : undefined}
+            shine={isLight ? 1.44 : undefined}
+            contrast={isLight ? 1.56 : undefined}
+            depth={isLight ? 1.14 : undefined}
             fade="edges"
             interactive
-            cursorSize={50}
-            cursorStrength={0.6}
+            cursorSize={52}
+            cursorStrength={0.65}
             intro={false}
             paused={!inView}
             opacity={isLight ? 1.0 : 0.88}

@@ -145,6 +145,16 @@
   outline-offset: 2px;
 }
 
+/* Enhanced contrast for light-mode moving royal-blue / indigo specular borders */
+[data-theme="light"] .specular-button--royal-border .specular-button__rim {
+  padding: max(var(--spec-thickness), 2px);
+  opacity: 1;
+}
+
+[data-theme="light"] .specular-button--royal-border .specular-button__glow {
+  opacity: calc(var(--spec-active) * var(--spec-glow) * 0.85);
+}
+
 @media (hover: none), (pointer: coarse) {
   .specular-button__glow {
     opacity: 0;

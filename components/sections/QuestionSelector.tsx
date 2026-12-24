@@ -31,7 +31,7 @@ export function QuestionSelector({
   const [doneTypingId, setDoneTypingId] = useState<QuestionId | null>(null);
 
   const glowColors: [string, string, string] = isLight
-    ? ['#2563eb', '#60a5fa', '#818cf8']
+    ? ['#1d4ed8', '#312e81', '#4f46e5']
     : ['#3b82f6', '#38bdf8', '#818cf8'];
 
   const activeQuestion =

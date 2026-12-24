@@ -77,13 +77,14 @@
   opacity: clamp(0, calc((var(--edge-proximity) - (100 - var(--edge-sensitivity))) / max(1, var(--edge-sensitivity)) * var(--glow-intensity) * 0.42), 0.42);
 }
 
-/* Light-mode toning so border glow never looks neon on icy pearl glass */
+/* Light-mode tuning: crisp royal blue & indigo animated border contrast on Arctic Glass */
 [data-theme="light"] .border-glow-card::before {
-  opacity: clamp(0, calc((var(--edge-proximity) - (100 - var(--edge-sensitivity))) / max(1, var(--edge-sensitivity)) * var(--glow-intensity) * 0.68), 0.68);
+  padding: 1.5px;
+  opacity: clamp(0, calc((var(--edge-proximity) - (100 - var(--edge-sensitivity))) / max(1, var(--edge-sensitivity)) * var(--glow-intensity) * 0.96), 0.96);
 }
 
 [data-theme="light"] .border-glow-card::after {
-  opacity: clamp(0, calc((var(--edge-proximity) - (100 - var(--edge-sensitivity))) / max(1, var(--edge-sensitivity)) * var(--glow-intensity) * 0.24), 0.24);
+  opacity: clamp(0, calc((var(--edge-proximity) - (100 - var(--edge-sensitivity))) / max(1, var(--edge-sensitivity)) * var(--glow-intensity) * 0.44), 0.44);
 }
 
 .border-glow-card__inner {

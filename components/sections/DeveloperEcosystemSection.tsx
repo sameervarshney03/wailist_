@@ -21,11 +21,11 @@ export function DeveloperEcosystemSection() {
     setupFocusRevealSection(
       el,
       [
-        { selector: '.dev-head', y: 20, scale: 0.97, blur: 5 },
-        { selector: '.dev-card-row', x: -24, y: 0, scale: 0.97, blur: 4, stagger: 0.1 },
-        { selector: '.dev-payload-panel', x: 26, y: 0, scale: 0.96, blur: 5 },
+        { selector: '.dev-head', y: 18, scale: 0.98, blur: 4, duration: 0.65 },
+        { selector: '.dev-card-row', x: -20, y: 0, scale: 0.98, blur: 3, stagger: 0.08, duration: 0.65 },
+        { selector: '.dev-payload-panel', x: 22, y: 0, scale: 0.97, blur: 4, duration: 0.65 },
       ],
-      { parallaxSelector: '.dev-payload-panel', parallaxFromY: 16, parallaxToY: -12 }
+      { parallaxSelector: '.dev-payload-panel', parallaxFromY: 12, parallaxToY: -10 }
     ).then((fn) => {
       if (mounted) cleanup = fn;
       else fn();

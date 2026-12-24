@@ -181,12 +181,12 @@ export async function POST(req: NextRequest) {
           recipientEmail: r.email,
           status: 'sent',
         });
-      } catch (err) {
+      } catch {
         results.push({
           recipientId: r.id,
           recipientEmail: r.email,
           status: 'failed',
-          lastError: err instanceof Error ? err.message : 'SMTP delivery failed',
+          lastError: 'SMTP delivery failed',
         });
       }
     }
