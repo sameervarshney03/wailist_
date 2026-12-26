@@ -7,9 +7,14 @@ import GlassSurface from '@/components/ui/GlassSurface';
 import { SpecularButton } from '@/components/ui/SpecularButton';
 import { ThemeSwitcher } from '@/components/ui/ThemeSwitcher';
 import { useTheme } from '@/components/providers/ThemeProvider';
+import { setPendingSectionTarget } from '@/lib/navigation';
 
 function handleAnchorNav(e: React.MouseEvent<HTMLAnchorElement>, targetId: string) {
-  if (typeof window === 'undefined' || window.location.pathname !== '/') return;
+  if (typeof window === 'undefined') return;
+  if (window.location.pathname !== '/') {
+    setPendingSectionTarget(targetId);
+    return;
+  }
   const target = document.getElementById(targetId);
   if (!target) return;
   e.preventDefault();

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Clock,
+  FlaskConical,
   MailCheck,
   RefreshCw,
   ServerOff,
@@ -15,22 +16,34 @@ import {
 } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { QueuePositionCounter } from '@/components/waitlist/QueuePositionCounter';
+import { SectionLink } from '@/components/ui/SectionLink';
 import StarBorder from '@/components/ui/StarBorder';
 import { LoadingButton, LoadingButtonContent } from '@/components/ui/LoadingButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
 import { useWaitlist } from '@/hooks/useWaitlist';
 import { emailSchema, maskEmailAddress, OTP_LENGTH } from '@/lib/validation';
+import { isDemoModeEnabled } from '@/lib/demo/config';
+import { lookupDemoWaitlistEmail, type DemoWaitlistLookupRecord } from '@/lib/demo/waitlist';
 import { ApiClientError } from '@/types/api';
 import { cn } from '@/lib/utils';
 
 type LookupStep =
   | 'email'
+  | 'loading'
   | 'otp'
+  | 'demo_result'
   | 'result'
   | 'backend_unavailable'
   | 'network_error'
   | 'error';
+
+const DEMO_QUICK_EMAILS = [
+  { email: 'demo@example.com', label: 'Verified #128' },
+  { email: 'invited@example.com', label: 'Invited' },
+  { email: 'pending@example.com', label: 'Pending' },
+  { email: 'newuser@example.com', label: 'Not found' },
+] as const;
 
 function formatIsoDate(iso?: string): string {
   if (!iso) return '—';
@@ -55,8 +68,37 @@ function membershipStatusLabel(status?: string): string {
       return 'Not selected for this cohort';
     case 'waiting':
     default:
-      return 'Waiting for early access';
+      return 'Waiting for invitation';
   }
+}
+
+function QueueDots({ position }: { position: number }) {
+  const totalSlots = 24;
+  const markerIndex = Math.min(totalSlots - 1, Math.max(1, Math.round((Math.min(position, 240) / 240) * (totalSlots - 1))));
+  return (
+    <div
+      aria-hidden="true"
+      className="mt-4 flex items-center justify-center gap-1.5"
+    >
+      {Array.from({ length: totalSlots }).map((_, idx) => {
+        const isCurrent = idx === markerIndex;
+        const isAhead = idx < markerIndex;
+        return (
+          <span
+            key={idx}
+            className={cn(
+              'rounded-full transition-all duration-500',
+              isCurrent
+                ? 'h-3 w-3 bg-[var(--accent)] shadow-[0_0_12px_var(--accent)] ring-4 ring-[var(--accent-soft)]'
+                : isAhead
+                  ? 'h-1.5 w-1.5 bg-[var(--accent)]/45'
+                  : 'h-1.5 w-1.5 bg-[var(--foreground-muted)]/25'
+            )}
+          />
+        );
+      })}
+    </div>
+  );
 }
 
 export function WaitlistStatusView() {
@@ -64,19 +106,19 @@ export function WaitlistStatusView() {
   const isLight = resolvedTheme === 'light';
   const { user, checkSession, resendOtp, verifyOtp } = useAuth();
   const { statusData, isRefreshing, fetchStatus, resetWaitlist } = useWaitlist();
+  const demoEnabled = isDemoModeEnabled();
 
   const emailId = useId();
   const otpLegendId = useId();
 
-  // Always starts on the email form — NEVER triggers an automatic membership lookup on mount!
   const [step, setStep] = useState<LookupStep>('email');
   const [email, setEmail] = useState('');
   const [verifiedEmail, setVerifiedEmail] = useState('');
   const [emailError, setEmailError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [demoRecord, setDemoRecord] = useState<DemoWaitlistLookupRecord | null>(null);
 
-  // Inline OTP verification state (never placed in URL query params)
   const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(''));
   const [otpError, setOtpError] = useState<string | null>(null);
   const [otpErrorKind, setOtpErrorKind] = useState<'invalid' | 'expired' | 'generic' | null>(null);
@@ -86,10 +128,12 @@ export function WaitlistStatusView() {
 
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const lookupAbortRef = useRef<AbortController | null>(null);
+  const demoTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       lookupAbortRef.current?.abort();
+      if (demoTimerRef.current) window.clearTimeout(demoTimerRef.current);
       setDigits(Array(OTP_LENGTH).fill(''));
     };
   }, []);
@@ -105,11 +149,16 @@ export function WaitlistStatusView() {
   const cancelPendingRequest = () => {
     lookupAbortRef.current?.abort();
     lookupAbortRef.current = null;
+    if (demoTimerRef.current) {
+      window.clearTimeout(demoTimerRef.current);
+      demoTimerRef.current = null;
+    }
   };
 
   const resetToEmail = () => {
     cancelPendingRequest();
     resetWaitlist();
+    setDemoRecord(null);
     setStep('email');
     setEmailError(null);
     setStatusMessage(null);
@@ -118,6 +167,21 @@ export function WaitlistStatusView() {
     setDigits(Array(OTP_LENGTH).fill(''));
     setCountdown(0);
     setVerifiedEmail('');
+  };
+
+  const previewDemoEmail = (targetEmail: string) => {
+    if (!demoEnabled) return;
+    const record = lookupDemoWaitlistEmail(targetEmail);
+    if (!record) return;
+    cancelPendingRequest();
+    setEmail(targetEmail);
+    setEmailError(null);
+    setStatusMessage(null);
+    setStep('loading');
+    demoTimerRef.current = window.setTimeout(() => {
+      setDemoRecord(record);
+      setStep('demo_result');
+    }, 450);
   };
 
   const loadAuthenticatedStatus = async () => {
@@ -148,13 +212,23 @@ export function WaitlistStatusView() {
     }
 
     const normalized = parsed.data;
+
+    // Isolated demo preview lookup (ONLY active when demo mode is explicitly enabled)
+    if (demoEnabled) {
+      const demoMatch = lookupDemoWaitlistEmail(normalized);
+      if (demoMatch) {
+        previewDemoEmail(normalized);
+        return;
+      }
+    }
+
     cancelPendingRequest();
     const controller = new AbortController();
     lookupAbortRef.current = controller;
 
     setSubmitting(true);
+    setStep('loading');
     try {
-      // 1. If current in-memory session already matches this verified email, fetch status directly
       let activeUser = user;
       if (!activeUser) {
         activeUser = await checkSession(controller.signal);
@@ -168,7 +242,6 @@ export function WaitlistStatusView() {
         return;
       }
 
-      // 2. Otherwise require email OTP verification before revealing any private membership info
       const res = await resendOtp({ email: normalized });
       if (controller.signal.aborted) return;
       setVerifiedEmail(normalized);
@@ -346,34 +419,298 @@ export function WaitlistStatusView() {
   const otpComplete = digits.every((d) => d.length === 1);
 
   const renderFooter = () => (
-    <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
-      {step === 'result' ? (
+    <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13.5px]">
+      {step === 'result' || step === 'demo_result' ? (
         <button
           type="button"
           onClick={resetToEmail}
-          className="editorial-link cursor-pointer font-medium text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+          className="editorial-link cursor-pointer rounded font-medium text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
           Check another email
         </button>
       ) : (
-        <Link
-          href="/#waitlist"
-          className="editorial-link font-medium text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+        <SectionLink
+          sectionId="waitlist"
+          className="editorial-link rounded font-medium text-[var(--accent)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
         >
           Haven&apos;t joined yet? Join the Waitlist
-        </Link>
+        </SectionLink>
       )}
       <span className="h-3 w-px bg-[var(--border)]" aria-hidden="true" />
       <Link
+        href="/login"
+        className="editorial-link rounded text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+      >
+        Sign in
+      </Link>
+      <span className="h-3 w-px bg-[var(--border)]" aria-hidden="true" />
+      <Link
+        href="/contact"
+        className="editorial-link rounded text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+      >
+        Contact support
+      </Link>
+      <span className="h-3 w-px bg-[var(--border)]" aria-hidden="true" />
+      <Link
         href="/"
-        className="editorial-link text-[var(--foreground-secondary)] hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+        className="editorial-link rounded text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
       >
         Back to homepage
       </Link>
     </div>
   );
 
+  const renderMembershipCard = (opts: {
+    isDemo?: boolean;
+    name?: string;
+    emailMasked: string;
+    state: 'verified' | 'invited' | 'approved' | 'pending_verification' | 'not_registered';
+    position: number | null;
+    peopleAhead: number | null;
+    verificationLabel: string;
+    accessLabel: string;
+    joinedDate: string | null;
+    lastUpdated: string;
+    message: string;
+  }) => {
+    if (opts.state === 'not_registered') {
+      return (
+        <div className="flex flex-col items-center gap-4 py-4 text-center" role="status">
+          {opts.isDemo && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent)]">
+              <FlaskConical className="h-3 w-3" aria-hidden="true" />
+              Demo Mode · Illustrative
+            </span>
+          )}
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-subtle)] text-[var(--foreground-secondary)]">
+            <Clock className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h2 className="font-display text-[22px] font-medium text-[var(--foreground)]">
+            Email not found on the waitlist
+          </h2>
+          <p className="max-w-sm font-body text-[14.5px] leading-[1.6] text-[var(--foreground-secondary)]">
+            {opts.message}
+          </p>
+          <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
+            <SectionLink
+              sectionId="waitlist"
+              className="btn-primary-gloss inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 font-body text-[14.5px] font-medium text-white"
+            >
+              <span>Join the Waitlist</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </SectionLink>
+            <button
+              type="button"
+              onClick={resetToEmail}
+              className="glass-frosted cursor-pointer rounded-xl border border-[var(--glass-border)] px-4 py-2.5 font-body text-[14.5px] font-medium text-[var(--foreground)] hover:border-[var(--accent)]"
+            >
+              Try another email
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (opts.state === 'pending_verification') {
+      return (
+        <div className="flex flex-col items-center gap-4 py-3 text-center" role="status">
+          {opts.isDemo && (
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent)]">
+              <FlaskConical className="h-3 w-3" aria-hidden="true" />
+              Demo Mode · Illustrative
+            </span>
+          )}
+          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--accent-amber)]/45 bg-[var(--accent-amber)]/12 text-[var(--accent-amber)]">
+            <MailCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <div>
+            <h2 className="font-display text-[22px] font-medium text-[var(--foreground)]">
+              {opts.name ? `${opts.name}, verification pending` : 'Email verification pending'}
+            </h2>
+            <p className="mt-1 font-mono text-[13px] text-[var(--foreground-muted)]">
+              {opts.emailMasked}
+            </p>
+          </div>
+          <p className="max-w-sm font-body text-[14.5px] leading-[1.6] text-[var(--foreground-secondary)]">
+            {opts.message}
+          </p>
+          <div className="grid w-full grid-cols-2 gap-3 text-left">
+            <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+              <p className="font-body text-[12px] text-[var(--foreground-muted)]">Verification</p>
+              <p className="mt-0.5 font-body text-[14px] font-medium text-[var(--accent-amber)]">
+                {opts.verificationLabel}
+              </p>
+            </div>
+            <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+              <p className="font-body text-[12px] text-[var(--foreground-muted)]">Joined</p>
+              <p className="mt-0.5 font-mono text-[13.5px] text-[var(--foreground)]">
+                {opts.joinedDate ?? '—'}
+              </p>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const isPositive = opts.state === 'invited' || opts.state === 'approved';
+    const headline =
+      opts.state === 'approved'
+        ? opts.name
+          ? `Welcome, ${opts.name}`
+          : 'Access granted!'
+        : opts.state === 'invited'
+          ? opts.name
+            ? `You’re invited, ${opts.name}`
+            : 'Invitation received!'
+          : opts.name
+            ? `Welcome back, ${opts.name}`
+            : "You're on the waitlist!";
+
+    return (
+      <div className="flex flex-col gap-5" role="status" aria-live="polite">
+        <div className="flex flex-col items-center gap-2 text-center">
+          {opts.isDemo && (
+            <span className="mb-1 inline-flex items-center gap-1.5 rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] px-3 py-1 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent)]">
+              <FlaskConical className="h-3 w-3" aria-hidden="true" />
+              Demo Mode · Illustrative
+            </span>
+          )}
+          <div
+            className={cn(
+              'flex h-12 w-12 items-center justify-center rounded-full border',
+              isPositive
+                ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
+                : 'border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)]'
+            )}
+          >
+            {isPositive ? (
+              <Sparkles className="h-6 w-6" aria-hidden="true" />
+            ) : (
+              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+            )}
+          </div>
+          <h2 className="font-display text-[25px] font-normal tracking-[-0.025em] text-[var(--foreground)]">
+            {headline}
+          </h2>
+          <p className="font-mono text-[13px] text-[var(--foreground-muted)]">{opts.emailMasked}</p>
+        </div>
+
+        {typeof opts.position === 'number' && Number.isFinite(opts.position) && (
+          <div className="glass-subtle rounded-2xl border border-[var(--glass-border)] px-6 py-6 text-center">
+            <p className="font-body text-[13px] font-medium uppercase tracking-[0.08em] text-[var(--foreground-secondary)]">
+              Your waitlist position
+            </p>
+            <p className="mt-1.5 font-display text-[clamp(2.75rem,5.5vw,3.75rem)] font-medium leading-none tracking-[-0.04em] text-[var(--accent)] tabular-nums">
+              <QueuePositionCounter value={opts.position} prefix="#" />
+            </p>
+            {typeof opts.peopleAhead === 'number' && Number.isFinite(opts.peopleAhead) && (
+              <p className="mt-2.5 font-body text-[14.5px] text-[var(--foreground-secondary)]">
+                <QueuePositionCounter
+                  value={opts.peopleAhead}
+                  className="font-medium text-[var(--foreground)] tabular-nums"
+                />{' '}
+                {opts.peopleAhead === 1 ? 'person' : 'people'} ahead of you
+              </p>
+            )}
+            <QueueDots position={opts.position} />
+          </div>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+            <p className="font-body text-[12px] text-[var(--foreground-muted)]">Status</p>
+            <p className="mt-0.5 font-body text-[14px] font-medium text-[var(--foreground)]">
+              {opts.verificationLabel}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+            <p className="font-body text-[12px] text-[var(--foreground-muted)]">Access</p>
+            <p
+              className={cn(
+                'mt-0.5 font-body text-[14px] font-medium',
+                isPositive ? 'text-[var(--success)]' : 'text-[var(--foreground)]'
+              )}
+            >
+              {opts.accessLabel}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+            <p className="font-body text-[12px] text-[var(--foreground-muted)]">Joined</p>
+            <p className="mt-0.5 font-mono text-[13.5px] text-[var(--foreground)] tabular-nums">
+              {opts.joinedDate ?? '—'}
+            </p>
+          </div>
+          <div className="glass-subtle rounded-xl border border-[var(--border)] p-3.5">
+            <p className="font-body text-[12px] text-[var(--foreground-muted)]">Last updated</p>
+            <p className="mt-0.5 font-mono text-[13.5px] text-[var(--foreground)] tabular-nums">
+              {opts.lastUpdated}
+            </p>
+          </div>
+        </div>
+
+        <p className="text-center font-body text-[13.5px] leading-[1.55] text-[var(--foreground-secondary)]">
+          {opts.message}
+        </p>
+
+        {!opts.isDemo && (
+          <div className="flex justify-center pt-1">
+            <LoadingButton
+              type="button"
+              loading={isRefreshing}
+              loadingLabel="Refreshing..."
+              onClick={handleRefresh}
+              className="glass-frosted border border-[var(--glass-border)] px-5 py-2.5 font-body text-[14px] font-medium text-[var(--foreground)] hover:border-[var(--accent)]"
+            >
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Refresh position</span>
+            </LoadingButton>
+          </div>
+        )}
+      </div>
+    );
+  };
+
   const renderBody = () => {
+    if (step === 'loading') {
+      return (
+        <div
+          role="status"
+          aria-live="polite"
+          className="flex flex-col items-center gap-5 py-6"
+        >
+          <div className="relative flex h-12 w-12 items-center justify-center rounded-full border border-[var(--accent)]/35 bg-[var(--accent-soft)] shadow-[0_0_24px_var(--ambient-glow)]">
+            <RefreshCw className="h-5 w-5 animate-spin text-[var(--accent)]" aria-hidden="true" />
+          </div>
+          <p className="font-body text-[14.5px] text-[var(--foreground-secondary)]">
+            Checking waitlist status…
+          </p>
+          <div className="w-full space-y-3" aria-hidden="true">
+            <div className="h-24 w-full animate-pulse rounded-2xl bg-[var(--foreground-muted)]/12" />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="h-14 animate-pulse rounded-xl bg-[var(--foreground-muted)]/10" />
+              <div className="h-14 animate-pulse rounded-xl bg-[var(--foreground-muted)]/10" />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (step === 'demo_result' && demoRecord) {
+      return renderMembershipCard({
+        isDemo: true,
+        name: demoRecord.name,
+        emailMasked: demoRecord.maskedEmail,
+        state: demoRecord.state,
+        position: demoRecord.position,
+        peopleAhead: demoRecord.peopleAhead,
+        verificationLabel: demoRecord.verificationLabel,
+        accessLabel: demoRecord.accessLabel,
+        joinedDate: demoRecord.joinedDate,
+        lastUpdated: demoRecord.lastUpdated,
+        message: demoRecord.message,
+      });
+    }
+
     if (step === 'email') {
       return (
         <form onSubmit={handleCheckEmail} noValidate className="flex flex-col gap-4">
@@ -449,6 +786,27 @@ export function WaitlistStatusView() {
               </LoadingButtonContent>
             </StarBorder>
           </div>
+
+          {demoEnabled && (
+            <div className="mt-2 rounded-2xl border border-dashed border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 p-3.5">
+              <p className="mb-2 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent)]">
+                <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                Try demo preview (synthetic data)
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {DEMO_QUICK_EMAILS.map((d) => (
+                  <button
+                    key={d.email}
+                    type="button"
+                    onClick={() => previewDemoEmail(d.email)}
+                    className="cursor-pointer rounded-full border border-[var(--border)] bg-[var(--surface-elevated)]/70 px-3 py-1 font-body text-[12.5px] text-[var(--foreground)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </form>
       );
     }
@@ -561,7 +919,7 @@ export function WaitlistStatusView() {
               onClick={handleResendCode}
               disabled={countdown > 0 || resending}
               className={cn(
-                'inline-flex items-center gap-1.5 font-medium transition-colors rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
+                'inline-flex items-center gap-1.5 rounded font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]',
                 countdown > 0
                   ? 'cursor-not-allowed text-[var(--foreground-muted)]'
                   : 'cursor-pointer text-[var(--accent)] hover:underline'
@@ -633,133 +991,56 @@ export function WaitlistStatusView() {
       );
     }
 
-    // Verified Result State (real backend-supplied values only)
+    // Real verified backend response
     if (!statusData?.registered || statusData.status === 'not_registered') {
-      return (
-        <div className="flex flex-col items-center gap-4 py-5 text-center" role="status">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full border border-[var(--glass-border)] bg-[var(--glass-subtle)] text-[var(--foreground-secondary)]">
-            <Clock className="h-6 w-6" aria-hidden="true" />
-          </div>
-          <h2 className="font-display text-[22px] font-medium text-[var(--foreground)]">
-            Not on the waitlist yet
-          </h2>
-          <p className="max-w-sm font-body text-[14.5px] leading-[1.6] text-[var(--foreground-secondary)]">
-            {statusData?.message ||
-              'No waitlist registration was found for this verified email address.'}
-          </p>
-          <div className="mt-1 flex flex-wrap items-center justify-center gap-3">
-            <Link
-              href="/#waitlist"
-              className="btn-primary-gloss inline-flex items-center gap-2 rounded-xl bg-[var(--accent)] px-5 py-2.5 font-body text-[14.5px] font-medium text-white"
-            >
-              <span>Join the Waitlist</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-            <LoadingButton
-              type="button"
-              loading={isRefreshing}
-              loadingLabel="Refreshing..."
-              onClick={handleRefresh}
-              className="glass-frosted border border-[var(--glass-border)] px-4 py-2.5 font-body text-[14.5px] font-medium text-[var(--foreground)] hover:border-[var(--accent)]"
-            >
-              <RefreshCw className="h-4 w-4" aria-hidden="true" />
-              <span>Refresh position</span>
-            </LoadingButton>
-          </div>
-        </div>
-      );
+      return renderMembershipCard({
+        emailMasked: masked,
+        state: 'not_registered',
+        position: null,
+        peopleAhead: null,
+        verificationLabel: 'Not found',
+        accessLabel: 'Not registered',
+        joinedDate: null,
+        lastUpdated: formatIsoDate(new Date().toISOString()),
+        message:
+          statusData?.message ||
+          'No waitlist registration was found for this verified email address.',
+      });
     }
 
-    const hasNumericPosition =
-      typeof statusData.position === 'number' && Number.isFinite(statusData.position);
-    const hasPeopleAhead =
-      typeof statusData.peopleAhead === 'number' && Number.isFinite(statusData.peopleAhead);
-    const isInvitedOrApproved = statusData.status === 'invited' || statusData.status === 'approved';
+    const mappedState =
+      statusData.status === 'approved'
+        ? 'approved'
+        : statusData.status === 'invited'
+          ? 'invited'
+          : 'verified';
 
-    return (
-      <div className="flex flex-col gap-5" role="status" aria-live="polite">
-        <div className="flex flex-col items-center gap-2 text-center">
-          <div
-            className={cn(
-              'flex h-12 w-12 items-center justify-center rounded-full border',
-              isInvitedOrApproved
-                ? 'border-[var(--success)]/45 bg-[var(--success)]/12 text-[var(--success)]'
-                : 'border-[var(--accent)]/45 bg-[var(--accent-soft)] text-[var(--accent)]'
-            )}
-          >
-            {isInvitedOrApproved ? (
-              <Sparkles className="h-6 w-6" aria-hidden="true" />
-            ) : (
-              <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
-            )}
-          </div>
-          <h2 className="font-display text-[24px] font-normal tracking-[-0.02em] text-[var(--foreground)]">
-            {isInvitedOrApproved
-              ? statusData.status === 'approved'
-                ? 'You are approved!'
-                : 'You have been invited!'
-              : "You're on the waitlist!"}
-          </h2>
-        </div>
-
-        {hasNumericPosition && (
-          <div className="glass-subtle rounded-2xl border border-[var(--glass-border)] p-6 text-center">
-            <p className="font-body text-[13.5px] font-medium text-[var(--foreground-secondary)]">
-              Your position
-            </p>
-            <p className="mt-1 font-display text-[clamp(2.5rem,5vw,3.5rem)] font-medium leading-none tracking-[-0.04em] text-[var(--accent)] tabular-nums">
-              <QueuePositionCounter value={statusData.position!} prefix="#" />
-            </p>
-            {hasPeopleAhead && (
-              <p className="mt-2.5 font-body text-[14.5px] text-[var(--foreground-secondary)]">
-                <QueuePositionCounter
-                  value={statusData.peopleAhead!}
-                  className="font-medium text-[var(--foreground)] tabular-nums"
-                />{' '}
-                {statusData.peopleAhead === 1 ? 'person is' : 'people are'} ahead of you.
-              </p>
-            )}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="glass-subtle rounded-xl border border-[var(--border)] p-4">
-            <p className="font-body text-[12.5px] text-[var(--foreground-muted)]">Status</p>
-            <p className="mt-1 font-body text-[14.5px] font-medium text-[var(--foreground)]">
-              {membershipStatusLabel(statusData.status)}
-            </p>
-          </div>
-          <div className="glass-subtle rounded-xl border border-[var(--border)] p-4">
-            <p className="font-body text-[12.5px] text-[var(--foreground-muted)]">
-              Registration date
-            </p>
-            <p className="mt-1 font-mono text-[14px] text-[var(--foreground)] tabular-nums">
-              {formatIsoDate(statusData.registeredAt)}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-          <LoadingButton
-            type="button"
-            loading={isRefreshing}
-            loadingLabel="Refreshing..."
-            onClick={handleRefresh}
-            className="glass-frosted border border-[var(--glass-border)] px-5 py-2.5 font-body text-[14.5px] font-medium text-[var(--foreground)] hover:border-[var(--accent)]"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden="true" />
-            <span>Refresh position</span>
-          </LoadingButton>
-        </div>
-      </div>
-    );
+    return renderMembershipCard({
+      emailMasked: masked,
+      state: mappedState,
+      position:
+        typeof statusData.position === 'number' && Number.isFinite(statusData.position)
+          ? statusData.position
+          : null,
+      peopleAhead:
+        typeof statusData.peopleAhead === 'number' && Number.isFinite(statusData.peopleAhead)
+          ? statusData.peopleAhead
+          : null,
+      verificationLabel: 'Verified',
+      accessLabel: membershipStatusLabel(statusData.status),
+      joinedDate: formatIsoDate(statusData.registeredAt),
+      lastUpdated: formatIsoDate(new Date().toISOString()),
+      message:
+        statusData.message ||
+        'Queue position is retrieved from your authenticated waitlist record.',
+    });
   };
 
   return (
     <AuthShell
       title="Check your waitlist position"
       subtitle="Enter the email address you used to join the waitlist."
-      maxWidthClass="max-w-[500px]"
+      maxWidthClass="max-w-[520px]"
       hideBackLink
       footer={renderFooter()}
     >

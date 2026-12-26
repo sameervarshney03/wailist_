@@ -107,10 +107,6 @@ export function useDemoPlayback({
     const bounds = computeBounds();
     const howEl = document.getElementById('how-it-works');
     const approachEl = document.getElementById('our-approach');
-    const probEl = document.getElementById('problem');
-    const capEl = document.getElementById('capabilities');
-    const devEl = document.getElementById('developers');
-    const whereEl = document.getElementById('where-it-works') ?? document.getElementById('where-it-fits');
     const audienceEl = document.getElementById('audience');
     const waitlistY = getWaitlistTargetY();
 
@@ -206,18 +202,12 @@ export function useDemoPlayback({
       }
     }
 
-    // Problem, Capabilities & Developers (~6.1s)
-    const probTop = docTopOf(probEl);
+    // Capabilities & Developers (~6.1s) — Unified Result flows straight into What we're building
+    const capEl = document.getElementById('capabilities');
+    const devEl = document.getElementById('developers');
+    const whereEl = document.getElementById('where-it-works') ?? document.getElementById('where-it-fits');
     const capTop = docTopOf(capEl);
     const devTop = docTopOf(devEl);
-    if (probTop !== null) {
-      segments.push({
-        toY: Math.max(0, probTop - 56),
-        duration: 1.4,
-        ease: 'power2.inOut',
-        pauseAfter: 0.25,
-      });
-    }
     if (capTop !== null && devTop !== null) {
       // Capabilities: smoothly scrub through pinned Group 1 -> Group 2 sequentially
       const capPinSpacer = capEl?.closest('.pin-spacer') as HTMLElement | null;

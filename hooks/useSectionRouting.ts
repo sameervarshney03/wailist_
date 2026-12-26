@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type Lenis from 'lenis';
+import { consumePendingSectionTarget, peekPendingSectionTarget } from '@/lib/navigation';
 
 export const SECTION_IDS = [
   'home',
@@ -21,11 +22,15 @@ const HASH_ALIASES: Record<string, SectionId> = {
   hero: 'home',
   story: 'how-it-works',
   approach: 'our-approach',
-  problem: 'our-approach',
   usecases: 'where-it-fits',
 };
 
-const NAV_OFFSET_PX = 96;
+function getDynamicNavOffset(): number {
+  if (typeof window === 'undefined') return 92;
+  const header = document.querySelector('header');
+  if (!header) return 92;
+  return Math.max(76, Math.round(header.getBoundingClientRect().height) + 24);
+}
 
 export function normalizeSectionId(rawHash: string | null | undefined): SectionId | null {
   if (!rawHash) return null;
@@ -88,7 +93,9 @@ export function useSectionRouting({
     // Pinned stages expect top=0 framing (navbar sits transparently above built-in stage pt),
     // whereas normal editorial sections offset cleanly below the fixed navbar.
     const isPinnedRoot = Boolean(pinSpacer) || id === 'how-it-works';
-    return Math.max(0, Math.round(isPinnedRoot ? rawTop : rawTop - NAV_OFFSET_PX));
+    const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+    const navOffset = getDynamicNavOffset();
+    return Math.min(maxScroll, Math.max(0, Math.round(isPinnedRoot ? rawTop : rawTop - navOffset)));
   }, []);
 
   const replaceHashSilently = useCallback((id: SectionId) => {
@@ -181,8 +188,32 @@ export function useSectionRouting({
     if (typeof window === 'undefined') return;
 
     let rafId = 0;
+    let stabilizeRaf = 0;
     let mounted = true;
     let stModule: typeof import('gsap/ScrollTrigger').ScrollTrigger | null = null;
+    let pendingTarget: SectionId | null =
+      normalizeSectionId(window.location.hash) ??
+      normalizeSectionId(peekPendingSectionTarget());
+    let lastTargetY = -1;
+    let stableFrames = 0;
+    let totalFrames = 0;
+
+    // Immediately lock passive scroll-spy while cross-route deep link settles so intermediate
+    // #capabilities / #how-it-works offsets can NEVER overwrite #waitlist!
+    if (pendingTarget) {
+      intentionalNavLockUntilRef.current = performance.now() + 2600;
+      activeSectionRef.current = pendingTarget;
+    }
+
+    const cancelPendingStabilization = () => {
+      pendingTarget = null;
+      consumePendingSectionTarget();
+      intentionalNavLockUntilRef.current = 0;
+      if (stabilizeRaf) {
+        window.cancelAnimationFrame(stabilizeRaf);
+        stabilizeRaf = 0;
+      }
+    };
 
     const scheduleSync = () => {
       if (rafId) return;
@@ -194,11 +225,66 @@ export function useSectionRouting({
 
     const onRefresh = () => {
       measureSectionOffsets();
+      // If we are still stabilizing an explicit deep-link target (e.g. /#waitlist from /waitlist/status),
+      // re-align straight to the refreshed target offset instead of letting pin-spacers push us off!
+      if (pendingTarget && mounted) {
+        const refreshedY = getSectionTargetY(pendingTarget);
+        if (refreshedY !== null && Math.abs(refreshedY - window.scrollY) > 6) {
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(refreshedY, { immediate: true, force: true });
+          } else {
+            window.scrollTo({ top: refreshedY, behavior: 'auto' });
+          }
+          lastTargetY = refreshedY;
+          stableFrames = 0;
+        }
+        return;
+      }
       scheduleSync();
     };
 
-    // Deep-link support after initial render + ScrollTrigger pin spacers settle
-    const initialHash = normalizeSectionId(window.location.hash);
+    const stabilizePendingTarget = () => {
+      if (!mounted || !pendingTarget) return;
+      totalFrames++;
+      stModule?.refresh();
+      measureSectionOffsets();
+      const targetY = getSectionTargetY(pendingTarget);
+      if (targetY !== null) {
+        if (Math.abs(targetY - lastTargetY) <= 2 && Math.abs(window.scrollY - targetY) <= 4) {
+          stableFrames++;
+        } else {
+          stableFrames = 0;
+          lastTargetY = targetY;
+          onBeforeNavigate?.();
+          if (lenisRef.current) {
+            lenisRef.current.scrollTo(targetY, { immediate: true, force: true });
+          } else {
+            window.scrollTo({ top: targetY, behavior: 'auto' });
+          }
+        }
+      }
+
+      // Require consecutive layout-stable frames after fonts + async ScrollTrigger pin spacers mount
+      if (stableFrames >= 4 || totalFrames >= 45) {
+        const settledId = pendingTarget;
+        pendingTarget = null;
+        consumePendingSectionTarget();
+        activeSectionRef.current = settledId;
+        setActiveSection(settledId);
+        const nextHash = `#${settledId}`;
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${window.location.search}${nextHash}`
+          );
+        }
+        intentionalNavLockUntilRef.current = performance.now() + 260;
+        window.dispatchEvent(new CustomEvent('searchengine:activesection', { detail: settledId }));
+        return;
+      }
+      stabilizeRaf = window.requestAnimationFrame(stabilizePendingTarget);
+    };
 
     const init = async () => {
       const { ScrollTrigger } = await import('gsap/ScrollTrigger');
@@ -211,20 +297,27 @@ export function useSectionRouting({
       }
       if (!mounted) return;
 
-      // Double RAF to allow pinned ScrollTriggers in child components to finish setup
-      window.requestAnimationFrame(() => {
+      if (pendingTarget) {
+        onBeforeNavigate?.();
+        const nextHash = `#${pendingTarget}`;
+        if (window.location.hash !== nextHash) {
+          window.history.replaceState(
+            window.history.state,
+            '',
+            `${window.location.pathname}${window.location.search}${nextHash}`
+          );
+        }
+        stabilizeRaf = window.requestAnimationFrame(stabilizePendingTarget);
+      } else {
         window.requestAnimationFrame(() => {
-          if (!mounted) return;
-          ScrollTrigger.refresh();
-          measureSectionOffsets();
-
-          if (initialHash) {
-            navigateToSection(initialHash, { pushHistory: false, instant: true });
-          } else {
+          window.requestAnimationFrame(() => {
+            if (!mounted) return;
+            ScrollTrigger.refresh();
+            measureSectionOffsets();
             syncActiveSectionFromScroll();
-          }
+          });
         });
-      });
+      }
     };
 
     init();
@@ -241,10 +334,19 @@ export function useSectionRouting({
       }
     };
 
+    // Release deep-link stabilization immediately if the user deliberately scrolls
+    const onUserInterrupt = () => {
+      if (pendingTarget) {
+        cancelPendingStabilization();
+      }
+    };
+
     window.addEventListener('scroll', scheduleSync, { passive: true });
     window.addEventListener('resize', onRefresh, { passive: true });
     window.addEventListener('popstate', onPopState);
     window.addEventListener('hashchange', onHashChange);
+    window.addEventListener('wheel', onUserInterrupt, { passive: true });
+    window.addEventListener('touchmove', onUserInterrupt, { passive: true });
 
     let resizeTimer: number | null = null;
     let lastBodyHeight = document.body.scrollHeight;
@@ -260,6 +362,11 @@ export function useSectionRouting({
             }
             lastBodyHeight = nextH;
             lastBodyWidth = nextW;
+            if (pendingTarget) {
+              stModule?.refresh();
+              onRefresh();
+              return;
+            }
             if (resizeTimer) window.clearTimeout(resizeTimer);
             resizeTimer = window.setTimeout(() => {
               stModule?.refresh();
@@ -272,6 +379,7 @@ export function useSectionRouting({
     return () => {
       mounted = false;
       if (rafId) window.cancelAnimationFrame(rafId);
+      if (stabilizeRaf) window.cancelAnimationFrame(stabilizeRaf);
       if (resizeTimer) window.clearTimeout(resizeTimer);
       ro?.disconnect();
       stModule?.removeEventListener('refresh', onRefresh);
@@ -279,8 +387,17 @@ export function useSectionRouting({
       window.removeEventListener('resize', onRefresh);
       window.removeEventListener('popstate', onPopState);
       window.removeEventListener('hashchange', onHashChange);
+      window.removeEventListener('wheel', onUserInterrupt);
+      window.removeEventListener('touchmove', onUserInterrupt);
     };
-  }, [measureSectionOffsets, navigateToSection, syncActiveSectionFromScroll]);
+  }, [
+    getSectionTargetY,
+    lenisRef,
+    measureSectionOffsets,
+    navigateToSection,
+    onBeforeNavigate,
+    syncActiveSectionFromScroll,
+  ]);
 
   return {
     activeSection,

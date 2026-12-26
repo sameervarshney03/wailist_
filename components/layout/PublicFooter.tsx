@@ -1,1 +1,1 @@
-export { Footer as PublicFooter } from './Footer';
+export { Footer as PublicFooter } from '@/components/layout/Footer';

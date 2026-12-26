@@ -28,21 +28,6 @@ export const QUESTION_SELECTOR_CONTENT = {
   statusActivating: 'Routing query into SearchEngine pipeline…',
 } as const;
 
-export const PROBLEM_APPROACH_CONTENT = {
-  heading: 'AI needs more than model knowledge.',
-  lead: 'A model can only answer from what it learned. Live web search is not built into every model or product, so applications need a dedicated search and retrieval layer.',
-  quote:
-    'An assistant that can’t look things up will guess. One that can retrieve and cite sources can be checked.',
-  approachTitle: 'Five pieces combined into one retrieval foundation.',
-  approachPoints: [
-    'Web discovery from a growing index',
-    'Query understanding that reads intent',
-    'Keyword and semantic retrieval together',
-    'Structured webpage information',
-    'AI-assisted answers grounded in sources',
-  ],
-} as const;
-
 export const KEYWORD_SEMANTIC_CONTENT = {
   heading: 'Two ways of searching, unified.',
   subhead:

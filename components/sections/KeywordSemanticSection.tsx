@@ -131,7 +131,7 @@ interface KeywordSemanticSectionProps {
  *   0.48–0.65  Keyword Search glass plate sweeps in from lower-left (-4° tilt -> straightens)
  *   0.65–0.82  Keyword recedes in 3D depth; Semantic overlaps asymmetrically from lower-right (+4°)
  *   0.82–0.95  Both straighten & blend into Unified Result foreground plate
- *   0.95–1.00  Smooth natural release into ProblemSection
+ *   0.95–1.00  Smooth natural release into CapabilitiesSection
  */
 export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps) {
   const sectionRef = useRef<HTMLElement>(null);
@@ -182,7 +182,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
           rotationY: 3.5,
           scale: 0.95,
           opacity: 0,
-          clipPath: 'inset(0% 0% 0% 0%)',
+          clipPath: 'inset(0% 0% 0% 0% round 32px)',
         });
         gsap.set('.ks3d-kw-backsheet', {
           xPercent: -2.5,
@@ -199,14 +199,14 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
           rotationY: -3.5,
           scale: 0.96,
           opacity: 0,
-          clipPath: 'inset(0% 0% 0% 0%)',
+          clipPath: 'inset(0% 0% 0% 0% round 32px)',
         });
         gsap.set('.ks3d-panel-unified', {
           yPercent: 8,
           z: 86,
           scale: 0.97,
           opacity: 0,
-          clipPath: 'inset(0% 100% 0% 0%)',
+          clipPath: 'inset(0% 100% 0% 0% round 32px)',
         });
         gsap.set('.ks3d-unified-copy', { opacity: 0, y: 12 });
 
@@ -360,11 +360,11 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
           .to('.ks3d-kw-backsheet', { opacity: 0, duration: 0.045 }, 0.805)
           .to('.ks3d-ambient-blue', { opacity: 0.48, x: '-2%', scale: 1.04, duration: 0.085 }, 0.815)
           .to('.ks3d-ambient-violet', { opacity: 0.48, x: '2%', scale: 1.04, duration: 0.085 }, 0.815)
-          // Synchronized 1:1 complementary clip-path sweep: ZERO double-text overlap on every frame!
+          // Synchronized 1:1 complementary rounded clip-path sweep: ZERO double-text & ZERO square corner artifacts!
           .to(
             '.ks3d-panel-kw',
             {
-              clipPath: 'inset(0% 0% 0% 100%)',
+              clipPath: 'inset(0% 0% 0% 100% round 32px)',
               duration: 0.085,
               ease: 'power2.inOut',
             },
@@ -373,7 +373,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
           .to(
             '.ks3d-panel-sem',
             {
-              clipPath: 'inset(0% 0% 0% 100%)',
+              clipPath: 'inset(0% 0% 0% 100% round 32px)',
               duration: 0.085,
               ease: 'power2.inOut',
             },
@@ -386,7 +386,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               z: 44,
               scale: 1,
               opacity: 1,
-              clipPath: 'inset(0% 0% 0% 0%)',
+              clipPath: 'inset(0% 0% 0% 0% round 32px)',
               duration: 0.085,
               ease: 'power2.inOut',
             },
@@ -779,7 +779,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
               </p>
             </article>
 
-            {/* 03 — Unified Wide Glass Surface */}
+            {/* 03 — Unified Wide Glass Surface (balanced spacing & clipped rounded corners) */}
             <article
               style={{
                 ...(isLight
@@ -799,7 +799,7 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
                   ? 'rgba(67, 56, 202, 0.36)'
                   : 'rgba(129, 140, 248, 0.45)',
               }}
-              className="ks3d-panel-unified pointer-events-auto absolute inset-0 flex flex-col justify-between rounded-[32px] border p-8 backdrop-blur-2xl will-change-transform lg:p-12"
+              className="ks3d-panel-unified isolate pointer-events-auto absolute inset-0 my-auto flex h-fit min-h-[280px] flex-col justify-center gap-6 overflow-hidden rounded-[32px] border px-8 py-8 backdrop-blur-2xl will-change-transform sm:px-12 sm:py-9 lg:px-14 lg:py-10"
             >
               <div
                 aria-hidden="true"
@@ -811,24 +811,24 @@ export function KeywordSemanticSection({ question }: KeywordSemanticSectionProps
                 }}
               />
 
-              <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <span className="font-display text-[clamp(1.25rem,1.9vw,1.65rem)] font-medium tracking-[-0.025em] text-[var(--foreground)]">
                   {center.title} · Unified result
                 </span>
-                <span className="font-mono text-[12px] uppercase tracking-[0.1em] text-[var(--accent)]">
+                <span className="font-mono text-[11.5px] uppercase tracking-[0.1em] text-[var(--accent)]">
                   {center.subtitle}
                 </span>
               </div>
 
               <div className="ks3d-unified-copy">
-                <p className="font-display text-[clamp(1.35rem,2.1vw,1.85rem)] font-normal leading-[1.36] tracking-[-0.022em] text-[var(--foreground)]">
+                <p className="font-display text-[clamp(1.3rem,2.05vw,1.78rem)] font-normal leading-[1.38] tracking-[-0.022em] text-[var(--foreground)]">
                   {copy.unifiedSummary}
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4 font-mono text-[12.5px] text-[var(--foreground-muted)]">
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-t border-[var(--border)] pt-5 font-mono text-[12.5px] text-[var(--foreground-muted)]">
                 <span className="truncate max-w-[380px]">“{activeQueryText}”</span>
-                <span>{copy.unifiedSource}</span>
+                <span className="truncate">{copy.unifiedSource}</span>
               </div>
             </article>
           </div>

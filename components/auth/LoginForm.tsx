@@ -3,13 +3,14 @@
 import React, { useEffect, useId, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, FlaskConical } from 'lucide-react';
 import { AuthShell } from '@/components/auth/AuthShell';
 import { PasswordInput } from '@/components/auth/PasswordInput';
 import StarBorder from '@/components/ui/StarBorder';
 import { LoadingButtonContent } from '@/components/ui/LoadingButton';
 import { useTheme } from '@/components/providers/ThemeProvider';
 import { useAuth } from '@/hooks/useAuth';
+import { isDemoModeEnabled, startDemoSession } from '@/lib/demo/config';
 import { loginSchema, sanitizeRedirectPath } from '@/lib/validation';
 
 export function LoginForm() {
@@ -28,7 +29,14 @@ export function LoginForm() {
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const nextPath = sanitizeRedirectPath(searchParams.get('next'), '/waitlist/status');
+  const nextPath = sanitizeRedirectPath(searchParams.get('next'), '/dashboard');
+  const demoEnabled = isDemoModeEnabled();
+
+  const handleOpenDemoDashboard = (role: 'user' | 'admin') => {
+    if (!demoEnabled) return;
+    startDemoSession(role, role === 'admin' ? 'admin@example.com' : 'demo@example.com');
+    router.push(role === 'admin' ? '/admin/dashboard' : '/dashboard');
+  };
 
   useEffect(() => {
     clearError();
@@ -195,6 +203,31 @@ export function LoginForm() {
             </LoadingButtonContent>
           </StarBorder>
         </div>
+
+        {demoEnabled && (
+          <div className="mt-1 rounded-2xl border border-dashed border-[var(--accent)]/35 bg-[var(--accent-soft)]/50 p-3.5">
+            <p className="mb-2 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-[var(--accent)]">
+              <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+              Try demo preview (isolated synthetic data)
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleOpenDemoDashboard('user')}
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/75 px-3 py-2 font-body text-[13px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                User dashboard
+              </button>
+              <button
+                type="button"
+                onClick={() => handleOpenDemoDashboard('admin')}
+                className="cursor-pointer rounded-xl border border-[var(--border)] bg-[var(--surface-elevated)]/75 px-3 py-2 font-body text-[13px] font-medium text-[var(--foreground)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)]"
+              >
+                Admin preview
+              </button>
+            </div>
+          </div>
+        )}
       </form>
     </AuthShell>
   );

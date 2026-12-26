@@ -10,7 +10,6 @@ import { Hero } from '@/components/sections/Hero';
 import { QuestionSelector } from '@/components/sections/QuestionSelector';
 import { SearchExperience } from '@/components/cinematic/SearchExperience';
 import { KeywordSemanticSection } from '@/components/sections/KeywordSemanticSection';
-import { ProblemSection } from '@/components/sections/ProblemSection';
 import { CapabilitiesSection } from '@/components/sections/CapabilitiesSection';
 import { DeveloperEcosystemSection } from '@/components/sections/DeveloperEcosystemSection';
 import { UseCasesSection } from '@/components/sections/UseCasesSection';
@@ -150,9 +149,6 @@ export function CinematicExperience() {
 
       {/* Interactive Split-Screen Keyword vs Semantic Comparison (#our-approach) */}
       <KeywordSemanticSection question={selectedQuestion} />
-
-      {/* Open Editorial Problem & Approach */}
-      <ProblemSection />
 
       {/* Alternating Left-Right Capabilities (#capabilities) */}
       <CapabilitiesSection />
