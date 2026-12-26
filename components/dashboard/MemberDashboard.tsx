@@ -16,8 +16,8 @@ import {
 import { Navbar } from '@/components/layout/Navbar';
 import { Footer } from '@/components/layout/Footer';
 import { QueuePositionCounter } from '@/components/waitlist/QueuePositionCounter';
-import { SectionLink } from '@/components/ui/SectionLink';
 import { useAuth } from '@/hooks/useAuth';
+import { useDemoStore } from '@/components/demo/useDemoStore';
 import { clearDemoSession, getDemoSession, isDemoModeEnabled } from '@/lib/demo/config';
 import { DEMO_USER_PROFILE } from '@/lib/demo/users';
 import { cn } from '@/lib/utils';
@@ -33,6 +33,7 @@ const TIMELINE_STEPS = [
 export function MemberDashboard() {
   const router = useRouter();
   const { user, status, logout } = useAuth();
+  const { state: demoStore, updateStore } = useDemoStore();
   const isLoading = status === 'checking';
   const isDemo = useSyncExternalStore(
     () => () => {},
@@ -41,7 +42,16 @@ export function MemberDashboard() {
   );
   const hydrated = useSyncExternalStore(() => () => {}, () => true, () => false);
   const [menuOpen, setMenuOpen] = useState(false);
-  const [updatesOptIn, setUpdatesOptIn] = useState(true);
+  const [prefSavedMsg, setPrefSavedMsg] = useState<string | null>(null);
+
+  const togglePref = (key: 'roadmap' | 'announcements', checked: boolean) => {
+    updateStore((prev) => ({
+      ...prev,
+      userPrefs: { ...prev.userPrefs, [key]: checked },
+    }));
+    setPrefSavedMsg('Saved for this demo session.');
+    window.setTimeout(() => setPrefSavedMsg(null), 2200);
+  };
 
   useEffect(() => {
     if (!hydrated || isLoading) return;
@@ -336,31 +346,54 @@ export function MemberDashboard() {
                     Account Settings
                   </h2>
                 </div>
-                <label className="mt-4 flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--glass-subtle)] px-4 py-3">
-                  <span className="font-body text-[13.5px] text-[var(--foreground)]">
-                    Product milestone emails
-                  </span>
-                  <input
-                    type="checkbox"
-                    checked={updatesOptIn}
-                    onChange={(e) => setUpdatesOptIn(e.target.checked)}
-                    className="h-4 w-4 accent-[var(--accent)]"
-                  />
-                </label>
+                <div className="mt-4 space-y-2.5">
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--glass-subtle)] px-4 py-3">
+                    <span className="font-body text-[13.5px] text-[var(--foreground)]">
+                      Roadmap &amp; Development Updates
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={demoStore.userPrefs.roadmap}
+                      onChange={(e) => togglePref('roadmap', e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                  </label>
+                  <label className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-[var(--border)] bg-[var(--glass-subtle)] px-4 py-3">
+                    <span className="font-body text-[13.5px] text-[var(--foreground)]">
+                      Beta Launch Announcements
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={demoStore.userPrefs.announcements}
+                      onChange={(e) => togglePref('announcements', e.target.checked)}
+                      className="h-4 w-4 accent-[var(--accent)]"
+                    />
+                  </label>
+                </div>
                 <p className="mt-3 font-body text-[12.5px] leading-[1.5] text-[var(--foreground-muted)]">
-                  {isDemo
-                    ? 'Preference toggles are simulated locally in Demo Mode.'
-                    : 'Full profile editing will be enabled once account APIs are connected.'}
+                  {prefSavedMsg
+                    ? prefSavedMsg
+                    : isDemo
+                      ? 'Preference toggles save locally for this Demo Mode session.'
+                      : 'Full profile editing will be enabled once account APIs are connected.'}
                 </p>
               </div>
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-                <SectionLink
-                  sectionId="how-it-works"
-                  className="editorial-link font-body text-[13.5px] text-[var(--accent)]"
-                >
-                  Explore demo
-                </SectionLink>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href="/roadmap"
+                    className="editorial-link font-body text-[13px] text-[var(--accent)]"
+                  >
+                    Roadmap
+                  </Link>
+                  <Link
+                    href="/updates"
+                    className="editorial-link font-body text-[13px] text-[var(--accent)]"
+                  >
+                    Updates
+                  </Link>
+                </div>
                 <button
                   type="button"
                   onClick={handleSignOut}

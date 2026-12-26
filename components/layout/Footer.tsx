@@ -199,6 +199,24 @@ export function Footer() {
               </li>
               <li>
                 <Link
+                  href="/roadmap"
+                  prefetch={false}
+                  className="editorial-link hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                >
+                  Roadmap
+                </Link>
+              </li>
+              <li>
+                <Link
+                  href="/updates"
+                  prefetch={false}
+                  className="editorial-link hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
+                >
+                  Product Updates
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/waitlist/status"
                   prefetch={false}
                   className="editorial-link hover:text-[var(--foreground)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded"
